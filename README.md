@@ -13,8 +13,17 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 ```
 index.html      # the entire application, served at /
 api/gemini.js   # POST /api/gemini — Gemini proxy, key held in Vercel env
+api/sheets.js   # GET/POST /api/sheets — Apps Script proxy, URL held in Vercel env
 README.md
 ```
+
+Environment variables (Vercel → Settings → Environment Variables, Production):
+
+| Name | Required | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | yes, for AI | Gemini key; never sent to the browser |
+| `SHEETS_ENDPOINT` | yes, for sync | Apps Script `/exec` URL; never sent to the browser |
+| `SHEETS_TOKEN` | no | Sent to Apps Script if that script requires one |
 
 The Vercel project has **no root directory** and **no framework preset**, so the app must stay
 at the repository root as `index.html`. Pushing to `main` triggers a production deployment.
@@ -44,10 +53,13 @@ parsing at all (the page rendered as a dead shell):
   when no personal key is entered; that function reads `GEMINI_API_KEY` from the Vercel
   project's environment variables. A personal key typed into Settings is kept in
   `localStorage` and used directly only as a fallback for local/offline copies.
-- **Sheets endpoint.** `DEFAULT_SHEETS_ENDPOINT` (an Apps Script web app URL) and
-  `GOOGLE_SHEET_URL` are both in the client source and therefore public. Anyone who reads
-  the HTML can call the endpoint. `state.cfg.sheetsToken` is sent from the browser, so it is
-  not a secret either. Treat the sheet as readable/writable by anyone with the link until the
-  endpoint is moved behind a server-side proxy.
+- **Sheets endpoint.** The Apps Script URL and token are no longer in the client source:
+  `index.html` calls `/api/sheets`, which supplies them from the Vercel environment. Existing
+  localStorage configs are migrated once (`cfgVersion: 2`).
+- **Residual exposure.** The old Apps Script URL was public in earlier deployments and, when
+  probed on 2026-11-29, returned the whole spreadsheet with **no token required**. Hiding it in
+  the new build does not revoke it. The script's deployment must be rotated / given a secret
+  check to actually close that hole. The Google Sheets ID is still present in the client for
+  the "Open Google Sheet" link.
 - Deployment protection (`ssoProtection: all_except_custom_domains`) exempts the production
   domain, so `anasiaprocess.vercel.app` is publicly reachable by design.

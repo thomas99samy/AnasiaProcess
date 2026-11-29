@@ -1345,7 +1345,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     // =========================================================================
     // 1. CONSTANTS, PRE-WIRED ENDPOINTS & EXACT PRELOADED DATA
     // =========================================================================
-    const DEFAULT_SHEETS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbzzOtT4QVtAIVrmeMSyFK-8-Z34OBxpr6cQR4V6mrjx8EEeANZzo0bIlevvG6wSkjns/exec';
+    const DEFAULT_SHEETS_ENDPOINT = '/api/sheets';
     const GOOGLE_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1uUT1k6JycfY90HpSZyrAJ_CjjQV4EyI4tMaY8WORRy4/edit';
     const STORAGE_DATA_KEY = 'thomas_sb_data_v3';
     const STORAGE_CFG_KEY = 'thomas_sb_cfg_v3';
@@ -1444,7 +1444,8 @@ Eng. Khaled Mansour, MIDOR`;
         autoPullOnLoad: true,
         autoPushOnEdit: false,
         geminiApiKey: '',
-        geminiModel: 'gemini-3-flash-preview'
+        geminiModel: 'gemini-3-flash-preview',
+        cfgVersion: 2
       },
       sync: {
         sheetsStatus: 'ready', // ready | synced | error | syncing
@@ -1505,7 +1506,15 @@ Eng. Khaled Mansour, MIDOR`;
         const cfgRaw = localStorage.getItem(STORAGE_CFG_KEY);
         if (cfgRaw) {
           const c = JSON.parse(cfgRaw);
-          state.cfg.sheetsEndpointUrl = c.sheetsEndpointUrl || DEFAULT_SHEETS_ENDPOINT;
+          // v2: the Apps Script URL moved server-side behind /api/sheets.
+          // One-time migration so a stored absolute endpoint stops being used.
+          if (!c.cfgVersion || c.cfgVersion < 2) {
+            state.cfg.sheetsEndpointUrl = DEFAULT_SHEETS_ENDPOINT;
+            state.cfg.cfgVersion = 2;
+          } else {
+            state.cfg.sheetsEndpointUrl = c.sheetsEndpointUrl || DEFAULT_SHEETS_ENDPOINT;
+            state.cfg.cfgVersion = c.cfgVersion;
+          }
           state.cfg.sheetsToken = c.sheetsToken || '';
           state.cfg.autoPullOnLoad = c.autoPullOnLoad !== undefined ? Boolean(c.autoPullOnLoad) : true;
           state.cfg.autoPushOnEdit = Boolean(c.autoPushOnEdit);
@@ -3411,8 +3420,9 @@ Eng. Khaled Mansour, MIDOR`;
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Apps Script Web App Endpoint URL</label>
-              <input id="cfg_sheetsUrl" type="url" value="${esc(state.cfg.sheetsEndpointUrl)}" onchange="updateCfgFromSettings()" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Sheets Sync Endpoint (server proxy)</label>
+              <input id="cfg_sheetsUrl" type="text" value="${esc(state.cfg.sheetsEndpointUrl)}" onchange="updateCfgFromSettings()" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+              <p class="text-[11px] text-slate-500 mt-1">Defaults to <code class="font-mono">/api/sheets</code>. The Apps Script URL and token live in Vercel environment variables, not in this page.</p>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Optional API Secret Token</label>
