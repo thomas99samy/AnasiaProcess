@@ -5,7 +5,8 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 
 ## Live
 
-- Production: https://anasiaprocess.vercel.app (behind Vercel Authentication)
+- Production: https://anasiaprocess.vercel.app (public — exempt from Vercel Authentication)
+- Preview deployments: protected by Vercel Authentication
 - Vercel project: `anasiaprocess`
 
 ## Structure
@@ -15,6 +16,7 @@ index.html      # the entire application, served at /
 api/gemini.js   # POST /api/gemini — Gemini proxy, key held in Vercel env
 api/sheets.js   # GET/POST /api/sheets — Apps Script proxy, URL held in Vercel env
 README.md
+SECURITY.md    # outstanding remediation that needs a signed-in Google session
 ```
 
 Environment variables (Vercel → Settings → Environment Variables, Production):
