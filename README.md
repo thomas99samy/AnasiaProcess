@@ -15,8 +15,9 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 index.html      # the entire application, served at /
 api/gemini.js   # POST /api/gemini — Gemini proxy, key held in Vercel env
 api/sheets.js   # GET/POST /api/sheets — Apps Script proxy, URL held in Vercel env
+apps-script.gs  # reference copy of the bound Apps Script (secret + rowNum upsert)
 README.md
-SECURITY.md    # outstanding remediation that needs a signed-in Google session
+SECURITY.md    # security status and remaining remediation
 ```
 
 Environment variables (Vercel → Settings → Environment Variables, Production):

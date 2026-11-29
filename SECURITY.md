@@ -1,4 +1,18 @@
-# Security remediation — still required
+# Security remediation
+
+## Completed 2026-11-29
+
+- Vercel Authentication is enabled for **all deployments**, so the app and both
+  proxies require a Vercel login.
+- The sheet is no longer shared with "Anyone with the link" (export returns 401).
+- `CONFIG.API_SECRET` is set in the Apps Script and enforced in `doGet`/`doPost`.
+  The leaked `/exec` URL now returns `{"ok":false,"error":"Unauthorized token"}`
+  for missing or wrong tokens.
+- Both proxies have per-instance rate limits (Gemini 10/min, Sheets 30/min).
+- Sync payloads now carry `rowNum`, so writes go back to the same sheet row.
+  Apply the updated `writeTablePreserveFormatting_` from `apps-script.gs` to enable it.
+
+## Findings that led to the above
 
 Observed 2026-11-29 with primary sources:
 

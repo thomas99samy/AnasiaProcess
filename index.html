@@ -1477,6 +1477,10 @@ Eng. Khaled Mansour, MIDOR`;
 
     function normalizeTrackerRow(raw, idx) {
       const obj = { _uid: raw._uid || ('trk_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)) };
+      // Keep the sheet row number so a push can write back to the same row
+      // instead of shifting identities when the local array order changes.
+      const rn = Number(raw.rowNum);
+      obj._rowNum = Number.isInteger(rn) && rn >= 2 ? rn : null;
       TRACKER_HEADERS.forEach(h => {
         obj[h] = raw[h] !== undefined && raw[h] !== null ? String(raw[h]).trim() : '';
       });
@@ -1485,6 +1489,8 @@ Eng. Khaled Mansour, MIDOR`;
 
     function normalizeEventRow(raw, idx) {
       const obj = { _uid: raw._uid || ('evt_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)) };
+      const rn = Number(raw.rowNum);
+      obj._rowNum = Number.isInteger(rn) && rn >= 2 ? rn : null;
       EVENT_HEADERS.forEach(h => {
         obj[h] = raw[h] !== undefined && raw[h] !== null ? String(raw[h]).trim() : '';
       });
@@ -1497,6 +1503,18 @@ Eng. Khaled Mansour, MIDOR`;
       return rows.map(r => {
         const clean = {};
         headers.forEach(h => { clean[h] = r[h] !== undefined && r[h] !== null ? String(r[h]) : ''; });
+        return clean;
+      });
+    }
+
+    // Like stripUid(), but carries rowNum so the Apps Script can write each
+    // record back to its original sheet row. Older scripts ignore the extra
+    // field, so this is safe to ship before the script is updated.
+    function rowsForSync(rows, headers) {
+      return rows.map(r => {
+        const clean = {};
+        headers.forEach(h => { clean[h] = r[h] !== undefined && r[h] !== null ? String(r[h]) : ''; });
+        if (r._rowNum) clean.rowNum = Number(r._rowNum);
         return clean;
       });
     }
@@ -1644,8 +1662,8 @@ Eng. Khaled Mansour, MIDOR`;
         const payload = {
           action: 'syncAll',
           token: (state.cfg.sheetsToken || '').trim(),
-          tracker: stripUid(state.tracker, TRACKER_HEADERS),
-          events: stripUid(state.events, EVENT_HEADERS)
+          tracker: rowsForSync(state.tracker, TRACKER_HEADERS),
+          events: rowsForSync(state.events, EVENT_HEADERS)
         };
 
         const res = await fetch(endpoint, {

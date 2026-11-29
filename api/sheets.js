@@ -12,6 +12,32 @@ function fail(res, status, message) {
   return res.status(status).json({ ok: false, error: message });
 }
 
+// Best-effort per-instance limit (Vercel functions are ephemeral).
+const RATE_WINDOW_MS = 60 * 1000;
+const hitsByIp = new Map();
+
+function rateLimited(req, res, limit) {
+  const raw = req.headers["x-forwarded-for"] || req.headers["x-real-ip"] || "unknown";
+  const ip = String(raw).split(",")[0].trim() || "unknown";
+  const now = Date.now();
+  let hits = hitsByIp.get(ip) || [];
+  hits = hits.filter(t => now - t < RATE_WINDOW_MS);
+  if (hits.length >= limit) {
+    hitsByIp.set(ip, hits);
+    res.setHeader("Retry-After", "60");
+    fail(res, 429, "Too many requests. Please try again in a minute.");
+    return true;
+  }
+  hits.push(now);
+  hitsByIp.set(ip, hits);
+  if (hitsByIp.size > 2000) {
+    for (const [k, v] of hitsByIp) {
+      if (!v.length || now - v[v.length - 1] > RATE_WINDOW_MS) hitsByIp.delete(k);
+    }
+  }
+  return false;
+}
+
 function originAllowed(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // server-to-server or same-origin navigation
@@ -28,6 +54,8 @@ module.exports = async (req, res) => {
   if (!originAllowed(req)) {
     return fail(res, 403, "Cross-origin requests are not allowed.");
   }
+
+  if (rateLimited(req, res, 30)) return;
 
   const endpoint = (process.env.SHEETS_ENDPOINT || "").trim();
   if (!endpoint) {
