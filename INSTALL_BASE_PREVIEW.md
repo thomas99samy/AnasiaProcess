@@ -1,8 +1,7 @@
 # Install Base — previews and applied UI
 
 `install-base-preview.html` is a standalone copy of the live app with a new Install Base tab.
-The approved Version E UI has now been merged into local `index.html`, but the deployed site is
-still the pre-change version.
+The approved Version E UI has been merged and deployed. The deployed site now includes it.
 
 Open the file directly in Chrome/Edge. A banner at the top marks it as a preview. It uses
 separate `localStorage` keys (`thomas_sb_data_v3_ibpreview` / `thomas_sb_cfg_v3_ibpreview`),
@@ -11,7 +10,7 @@ so nothing here can overwrite live workspace data.
 ## UI comparison versions
 
 The original grouped layout is retained in `install-base-preview.html`. Four original redesign
-options remain review-only; Version E was reviewed and merged into local `index.html`:
+options remain review-only; Version E was reviewed, merged and deployed:
 
 | File | Layout |
 |---|---|
@@ -28,7 +27,7 @@ three scope treatments: **Only new tab**, **+ Watch card**, and **Whole preview*
 is stored locally. Those preview banners and scope controls were removed from `index.html`.
 
 **Previous base: Version B — customer cards + accordion.** Thomas found it unhelpful for the Abu
-Qir file because one customer card held 313 rows. **Approved and applied locally: Version E —
+Qir file because one customer card held 313 rows. **Approved, applied and deployed: Version E —
 dashboard + paginated table + detail drawer**, built directly from the Abu Qir mapping.
 
 A separate data-driven preview is available at `install-base-abu-qir-test.html`, built from
@@ -86,7 +85,7 @@ so components can be recorded as connected even when the other component is not 
 - **Sample rows are explicitly labelled** `ILLUSTRATIVE PREVIEW DATA` — they reuse tags already
   present in your workspace and leave all other facts blank.
 
-## Applied to index.html (2026-11-29)
+## Applied and deployed to index.html (2026-11-29)
 
 After explicit approval, the Version E Install Base UI was merged into local `index.html`. The
 preview banner, scope buttons, scope script, preview watch card, illustrative sample actions and
@@ -99,7 +98,11 @@ and 0 install components on a clean load; Install Base nav present; empty dashbo
 manual add, customer filter, detail drawer, 5-tab Excel export and Sheets pull all passed; all 79
 inline handlers resolve; no `/api/sheets` requests during normal local rendering. The only browser
 console entry is a blocked Google Fonts request in the local `file://` preview. Screenshot:
-`index-install-base-applied.png`. Local change only — not deployed.
+`index-install-base-applied.png`.
+
+Deployed from commit `48d2e79a03f91d3c9003469206bd165944dbef9a`. The Vercel check on that commit
+reported success, and opening `https://anasiaprocess.vercel.app` still shows the Vercel
+Authentication login gate.
 
 ## Version E audit (2026-11-29)
 
@@ -123,7 +126,7 @@ view returns 16; detail drawer opens and closes; Excel export still produces 5 t
 all inline handlers resolve; sheet sync made zero fetch calls. Screenshots: `variant-E-dashboard.png`
 and `variant-E-detail.png`.
 
-Nothing in Version E has been merged into `index.html`.
+The Version E preview file remains review-only; its approved UI is the one now in `index.html`.
 
 ## Final pre-publish audit — Version B (2026-11-29)
 
@@ -136,12 +139,14 @@ Nothing in Version E has been merged into `index.html`.
 - Event hygiene: past-dated open events display **Overdue** with elapsed days (5/5/4/4/3 days in the sample). Stored `Status` is left unchanged for human review and sheet sync.
 - Sheet-sync block: with `fetch` stubbed to fail if called, pull, push, `syncAllTargets()` and auto-push made zero fetch calls.
 
-**Version B has not been published.** `index.html` and the deployed site are unchanged.
+**Version B was not published.** Version E was applied to `index.html` and deployed instead.
 
-## Before applying to the main site
+## Remaining before Install Base Sheets sync persists components
 
-1. Test the preview with real units and confirm the grouping order you want.
+The UI itself was copied into `index.html` and deployed in commit
+`48d2e79a03f91d3c9003469206bd165944dbef9a`.
+
+1. Confirm the grouping and filters with real units.
 2. Add an `Install_Base` tab to the Google Sheet with the 19 headers above.
 3. Extend the Apps Script `doGet` to return `installBase` and `syncAll` to write it using
    `writeTablePreserveFormatting_`. Test on a **copy** of the sheet first.
-4. Then copy the preview changes into `index.html` and redeploy.

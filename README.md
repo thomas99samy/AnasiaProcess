@@ -8,7 +8,7 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 - Production: https://anasiaprocess.vercel.app (protected by Vercel Authentication)
 - Preview deployments: protected by Vercel Authentication
 - Vercel project: `anasiaprocess`
-- Local `index.html` now includes the Version E Install Base UI. It has **not** been deployed.
+- Deployed from commit `48d2e79a03f91d3c9003469206bd165944dbef9a`; local `index.html` includes the Version E Install Base UI.
 
 ## Fallback
 
@@ -20,7 +20,7 @@ hash verification script. See `fallback/live-2026-11-29-commit-6a564d0/RESTORE.m
 ## Structure
 
 ```
-index.html      # full app + Version E Install Base UI; local change, not deployed
+index.html      # full app + Version E Install Base UI; deployed in commit 48d2e79
 api/gemini.js   # POST /api/gemini — Gemini proxy, key held in Vercel env
 api/sheets.js   # GET/POST /api/sheets — Apps Script proxy, URL held in Vercel env
 apps-script.gs  # reference copy of the bound Apps Script (secret + rowNum upsert)

@@ -1,7 +1,7 @@
 # Abu Qir Install Base — preview test
 
-Status: **data preview only**. The redesigned UI from Version E was merged into local `index.html`,
-but the 313 Abu Qir rows were not imported. The deployed site is still the pre-change version.
+Status: **data preview only**. The redesigned Version E UI was applied and deployed in commit
+`48d2e79a03f91d3c9003469206bd165944dbef9a`, but the 313 Abu Qir rows were not imported.
 
 ## Source studied
 
@@ -64,8 +64,8 @@ and closes correctly.
 
 ## Not done
 
-- Not merged into `index.html`.
-- Not committed or deployed.
+- The 313 preview rows were not imported into `index.html`.
+- The preview data and preview files were not used in the deployed build; only the approved UI was.
 - No Google Sheet or Apps Script changes.
 - No source values were inferred beyond the file contents.
 
