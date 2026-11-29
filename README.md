@@ -5,17 +5,42 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 
 ## Live
 
-- Production: https://anasiaprocess.vercel.app (public — exempt from Vercel Authentication)
+- Production: https://anasiaprocess.vercel.app (protected by Vercel Authentication)
 - Preview deployments: protected by Vercel Authentication
 - Vercel project: `anasiaprocess`
+- Local `index.html` now includes the Version E Install Base UI. It has **not** been deployed.
+
+## Fallback
+
+A verified snapshot of the pre-change deployed version is in
+`fallback/live-2026-11-29-commit-6a564d0/`. It contains the source from GitHub commit
+`6a564d0d8dc0b0b5700f79d40121f69d4ff18f04`, the full source archive, restore instructions and a
+hash verification script. See `fallback/live-2026-11-29-commit-6a564d0/RESTORE.md`.
 
 ## Structure
 
 ```
-index.html      # the entire application, served at /
+index.html      # full app + Version E Install Base UI; local change, not deployed
 api/gemini.js   # POST /api/gemini — Gemini proxy, key held in Vercel env
 api/sheets.js   # GET/POST /api/sheets — Apps Script proxy, URL held in Vercel env
 apps-script.gs  # reference copy of the bound Apps Script (secret + rowNum upsert)
+install-base-preview.html       # original Install Base prototype (baseline)
+install-base-versions.html      # menu of redesign options
+install-base-variant-A.html     # flat table option
+install-base-variant-B.html     # previous base: customer cards + accordion
+install-base-variant-C.html     # customer rail + table option
+install-base-variant-D.html     # dashboard + table option
+install-base-variant-E.html     # preview source for the UI now merged into index.html
+variant-E-dashboard.png         # screenshot of the Variant E dashboard/table
+variant-E-detail.png            # screenshot of the Variant E detail drawer
+index-install-base-applied.png  # screenshot of the applied UI in index.html
+install-base-abu-qir-test.html  # data-driven preview built from Abu Qir IB.xlsx
+install-base-abu-qir-review.html # searchable component-by-component review
+abu-qir-review-overview.png     # screenshot of the review summary/table
+abu-qir-review-detail.png       # screenshot of component detail inspection
+INSTALL_BASE_PREVIEW.md         # preview handover notes
+INSTALL_BASE_ABU_QIR_TEST.md    # Abu Qir mapping and audit notes
+fallback/live-2026-11-29-commit-6a564d0/  # exact snapshot of the current live version
 README.md
 SECURITY.md    # security status and remaining remediation
 ```
