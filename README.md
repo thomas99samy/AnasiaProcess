@@ -7,15 +7,20 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 
 - Production: https://anasiaprocess.vercel.app (behind Vercel Authentication)
 - Vercel project: `anasiaprocess`
-- Vercel root directory: `src`
 
 ## Structure
 
 ```
-src/index.html    # the entire application
+index.html    # the entire application, served at /
+README.md
 ```
 
-Vercel builds this as a static site. Pushing to `main` triggers a production deployment.
+The Vercel project has **no root directory** and **no framework preset**, so the app must stay
+at the repository root as `index.html`. Pushing to `main` triggers a production deployment.
+
+> A previous deployment served the app from `src/.vercel/output/static/` as a *prebuilt*
+> upload. That layout does not work with Git-connected deployments, which is why the site
+> returned `404 NOT_FOUND` after the first push.
 
 ## Data
 
