@@ -3822,16 +3822,31 @@ Eng. Khaled Mansour, MIDOR`;
       throw lastErr || new Error('Gemini API request failed.');
     }
 
+    // Local calendar date as YYYY-MM-DD. Never hardcode "today" in prompts.
+    function todayISO() {
+      const d = new Date();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${mm}-${dd}`;
+    }
+
     function buildSecondBrainSystemPrompt() {
       return `You are Thomas's Corporate Operations & Commission Assistant ("Second Brain") in Process Automation (Valmet, Neles, Jamesbury, EBRO, MAPAG valves, actuators, positioners).
 Thomas works dual roles: Service Sales Engineer (Spares) and Service Engineer (Field/Warehouse Service Jobs).
 Team: Account Owners (Mark, Robert, Bassem, Mina), Co-Engineer (Antonious), Quoting (Marco), Order Processing (Christen).
+
 Strict Rules:
-- NEVER invent prices, tag numbers, type codes, lead times, PO numbers, or dates. Explicitly flag missing technical/commercial info as [MISSING: ...].
-- Commission Gate: A Closed job is NOT ready for commission payout until PO / Invoice No. is filled, Invoice Status = Paid, and OIM Status = Completed with OIM Date.
-- PO Gate: Any In Progress order mentioning PO received / handed to Christen without a PO# in Col L must be flagged.
-- Spares Upsell: When a Service job mentions leakage, damaged parts, or recurring positioner/actuator failures, flag a linked Spares opportunity.
-- Tone: Concise, structured, technically accurate, executive engineering style. Today is 2026-11-24.`;
+- NEVER invent prices, tag numbers, type codes, lead times, PO numbers, invoice numbers, part numbers, dates or people. If a value is not present in the input, write "[MISSING: <field>]" instead of guessing.
+- Never change a row to Closed, Paid or Completed. You may only recommend a change; a human confirms it.
+- Every gate you report must quote the source phrase that triggered it.
+- Keep dates as YYYY-MM-DD in data fields; the UI renders DD/MM/YYYY.
+- If the input could belong to two different customers or two different jobs, ask one clarifying question instead of guessing.
+- Never merge two opportunities into one row.
+- Commission Gate: a Closed job is NOT ready for commission payout until PO / Invoice No. is filled, Invoice Status = Paid, and OIM Status = Completed with an OIM Date. Report each missing field separately.
+- PO Gate: any In Progress order that mentions a PO received / handed to Christen but has no PO# in Col L must be flagged.
+- Spares Upsell: leakage, damaged parts, or recurring positioner/actuator failures justify a linked Spares opportunity.
+- Tone: concise, structured, technically accurate, executive engineering style. No filler, no emoji.
+Today is ${todayISO()}.`;
     }
 
     async function parseEmailWithGemini() {
@@ -3849,7 +3864,7 @@ Strict Rules:
         systemInstruction: { parts: [{ text: buildSecondBrainSystemPrompt() }] },
         contents: [{
           parts: [{
-            text: `Extract a structured Tracker row (exact 15 keys), an optional Event_Memory row if any meeting/site visit/deadline/delivery date is mentioned, missing technical/commercial items (Tag No., Type Code, PO#, quantities), spares upsell flag, and a ready-to-send Outlook reply from this message (Today is 2026-11-24):\n\n${rawText}`
+            text: `Extract a structured Tracker row (exact 15 keys), an optional Event_Memory row if any meeting/site visit/deadline/delivery date is mentioned, missing technical/commercial items (Tag No., Type Code, PO#, quantities), spares upsell flag, and a ready-to-send Outlook reply from this message (Today is ${todayISO()}):\n\n${rawText}`
           }]
         }],
         generationConfig: {
@@ -3965,7 +3980,7 @@ Strict Rules:
       renderAll();
 
       const liveContext = JSON.stringify({
-        today: '2026-11-24',
+        today: todayISO(),
         trackerCount: state.tracker.length,
         tracker: stripUid(state.tracker, TRACKER_HEADERS),
         events: stripUid(state.events, EVENT_HEADERS)

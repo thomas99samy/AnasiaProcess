@@ -14,8 +14,17 @@ function fail(res, status, message) {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
 
+  if (req.method === "GET") {
+    // Configuration probe: never returns the key itself.
+    return res.status(200).json({
+      ok: true,
+      configured: Boolean((process.env.GEMINI_API_KEY || "").trim()),
+      model: DEFAULT_MODEL
+    });
+  }
+
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+    res.setHeader("Allow", "GET, POST");
     return fail(res, 405, "Method not allowed. Use POST.");
   }
 
