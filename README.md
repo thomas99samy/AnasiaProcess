@@ -11,7 +11,8 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 ## Structure
 
 ```
-index.html    # the entire application, served at /
+index.html      # the entire application, served at /
+api/gemini.js   # POST /api/gemini — Gemini proxy, key held in Vercel env
 README.md
 ```
 
@@ -39,8 +40,14 @@ parsing at all (the page rendered as a dead shell):
 
 ## Notes
 
-- The Gemini API key is stored in `state.cfg.geminiApiKey` inside the HTML. Because the file
-  is publicly fetchable once deployment protection is off, the key is readable by anyone who
-  has the file. Move it behind a serverless proxy before making the site public.
-- Deployment protection (`ssoProtection: all_except_custom_domains`) is currently enabled, so
-  `*.vercel.app` URLs require a Vercel login.
+- **Gemini key.** Not stored in this file (`geminiApiKey: ''`). The app calls `/api/gemini`
+  when no personal key is entered; that function reads `GEMINI_API_KEY` from the Vercel
+  project's environment variables. A personal key typed into Settings is kept in
+  `localStorage` and used directly only as a fallback for local/offline copies.
+- **Sheets endpoint.** `DEFAULT_SHEETS_ENDPOINT` (an Apps Script web app URL) and
+  `GOOGLE_SHEET_URL` are both in the client source and therefore public. Anyone who reads
+  the HTML can call the endpoint. `state.cfg.sheetsToken` is sent from the browser, so it is
+  not a secret either. Treat the sheet as readable/writable by anyone with the link until the
+  endpoint is moved behind a server-side proxy.
+- Deployment protection (`ssoProtection: all_except_custom_domains`) exempts the production
+  domain, so `anasiaprocess.vercel.app` is publicly reachable by design.

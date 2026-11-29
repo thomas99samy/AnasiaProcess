@@ -3213,7 +3213,7 @@ Eng. Khaled Mansour, MIDOR`;
             </div>
             <button onclick="openSettingsModal('ai')" class="text-xs font-semibold text-slate-600 hover:text-indigo-600 inline-flex items-center gap-1.5">
               <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-              <span>Model: ${esc(state.cfg.geminiModel)} ${state.cfg.geminiApiKey ? '(Personal Key Active)' : '(Runtime Key)'}</span>
+              <span>Model: ${esc(state.cfg.geminiModel)} ${state.cfg.geminiApiKey ? '(Personal Key Active)' : '(Server Proxy)'}</span>
             </button>
           </div>
 
@@ -3782,9 +3782,16 @@ Eng. Khaled Mansour, MIDOR`;
     // 15. GEMINI API INTEGRATION (EXPONENTIAL BACKOFF + STRUCTURED JSON)
     // =========================================================================
     async function callGeminiAPI(payload, maxRetries = 3) {
-      const apiKey = (state.cfg.geminiApiKey || '').trim();
+      const localKey = (state.cfg.geminiApiKey || '').trim();
       const model = state.cfg.geminiModel || 'gemini-3-flash-preview';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      // Prefer the server proxy so the API key never lives in the browser.
+      // A personal key entered in Settings is used only as a fallback (local copies).
+      const useProxy = !localKey;
+      const url = useProxy
+        ? '/api/gemini'
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(localKey)}`;
+      const body = useProxy ? JSON.stringify({ model, payload }) : JSON.stringify(payload);
 
       let lastErr = null;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -3792,20 +3799,20 @@ Eng. Khaled Mansour, MIDOR`;
           const resp = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body
           });
-          if (resp.status === 429 || resp.status >= 500) {
-            throw new Error(`HTTP ${resp.status}`);
-          }
-          const data = await resp.json();
+          const data = await resp.json().catch(() => ({}));
           if (!resp.ok || data.error) {
-            throw new Error(data?.error?.message || `HTTP ${resp.status}`);
+            const err = new Error(data?.error?.message || `HTTP ${resp.status}`);
+            err.retryable = resp.status === 429 || (resp.status >= 500 && resp.status !== 501);
+            throw err;
           }
           const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (!text) throw new Error('Empty response from Gemini.');
           return text;
         } catch (err) {
           lastErr = err;
+          if (err.retryable === false) break;
           if (attempt < maxRetries) {
             const delayMs = 1000 * Math.pow(2, attempt);
             await new Promise(r => setTimeout(r, delayMs));
