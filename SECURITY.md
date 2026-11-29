@@ -60,7 +60,8 @@ Then **Deploy → Manage deployments → Edit → Version: New version → Deplo
 
 - `SHEETS_ENDPOINT` → the new `/exec` URL
 - `SHEETS_TOKEN` → the same `SECRET` string  (the `/api/sheets` proxy already injects it)
-- `GEMINI_API_KEY` → a Gemini key (still missing; AI is disabled until set)
+- `GEMINI_API_KEY` → **configured 2026-11-29** (encrypted env var, never in client HTML).
+  Verified end-to-end: `/log` extraction and `/brief` chat both returned grounded results.
 
 Then create a new deployment. Environment variables only take effect on new deployments.
 
