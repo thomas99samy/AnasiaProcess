@@ -4345,7 +4345,7 @@ Eng. Khaled Mansour, MIDOR`;
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="inline-flex p-1 rounded-2xl bg-slate-200/80 border border-slate-200">
               <button onclick="state.aiSubTab='log'; renderAll();" class="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${isLog ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
-                <i data-lucide="mail-search" class="w-3.5 h-3.5 text-indigo-600"></i> /log Email &amp; Field Note Parser
+                <i data-lucide="mail-search" class="w-3.5 h-3.5 text-indigo-600"></i> /log Email → Data Digest
               </button>
               <button onclick="state.aiSubTab='chat'; renderAll();" class="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${!isLog ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
                 <i data-lucide="message-square-code" class="w-3.5 h-3.5 text-emerald-600"></i> Second Brain Chat (/brief, /commission, /recall, /draft)
@@ -4382,6 +4382,12 @@ Eng. Khaled Mansour, MIDOR`;
 
             <textarea id="logInputArea" rows="12" oninput="state.logInput=this.value" placeholder="Paste customer RFQ, valve/actuator troubleshooting email, WhatsApp message from Mark/Robert/Bassem/Mina/Christen, or PO confirmation..." class="w-full p-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none leading-relaxed">${esc(state.logInput)}</textarea>
 
+            <div class="text-[11px] text-slate-500 leading-relaxed bg-slate-50 rounded-xl border border-slate-200 p-3">
+              <p class="font-semibold text-slate-700">Outlook tip</p>
+              <p class="mt-0.5">Open the email, press <strong>Ctrl+C</strong> in the reading pane, then paste here. Include the <strong>From / Subject / Date</strong> lines when possible. You can also load a <code>.eml</code> or <code>.txt</code> export below.</p>
+            </div>
+            <input type="file" id="logFileInput" accept=".eml,.txt,text/plain" onchange="loadEmailFile(this)" class="w-full text-xs text-slate-600" />
+
             <div class="flex items-center justify-between gap-2">
               <button onclick="state.logInput=''; state.logResult=null; state.logError=''; renderAll();" class="text-xs text-slate-500 hover:text-slate-900">Clear</button>
               <button onclick="parseEmailWithGemini()" ${state.logLoading ? 'disabled' : ''} class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm">
@@ -4415,6 +4421,11 @@ Eng. Khaled Mansour, MIDOR`;
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                   <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> Extracted Opportunity Package</h3>
                   <div class="flex flex-wrap gap-2">
+                    ${(trackerRow || eventRow || installRows.length) ? `
+                      <button onclick="addAllExtracted()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-2xs">
+                        <i data-lucide="database" class="w-3.5 h-3.5"></i> Add All Extracted
+                      </button>
+                    ` : ''}
                     ${trackerRow ? `
                       <button onclick="addExtractedToTrackerAndSync()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs">
                         <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add to Tracker &amp; Sync
@@ -5174,6 +5185,70 @@ Today is ${todayISO()}.`;
       saveDataLocal(true);
       renderAll();
       showToast('Added detected event to Event Memory.', 'success');
+    }
+
+    function loadEmailFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Please use an email export under 2 MB.', 'error');
+        input.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.logInput = String(reader.result || '');
+        state.logResult = null;
+        state.logError = '';
+        renderAll();
+        showToast(`Loaded ${file.name}. Review the text, then click Parse & Extract.`, 'info');
+      };
+      reader.onerror = () => showToast('Could not read that file. Try pasting the email instead.', 'error');
+      reader.readAsText(file);
+      input.value = '';
+    }
+
+    function addAllExtracted() {
+      const res = state.logResult;
+      if (!res) return;
+      const tracker = res.trackerRow && typeof res.trackerRow === 'object' ? res.trackerRow : null;
+      const event = res.eventRow && res.eventRow.Title ? res.eventRow : null;
+      const installs = Array.isArray(res.installBaseRows) ? res.installBaseRows : [];
+      const parts = [];
+      if (tracker) parts.push('1 Tracker row');
+      if (event) parts.push('1 Event');
+      if (installs.length) parts.push(`${installs.length} Install Base component${installs.length === 1 ? '' : 's'}`);
+      if (!parts.length) return;
+
+      showConfirm('Add extracted data?', `Add ${parts.join(', ')} to the workspace and sync to Google Sheets? Review the preview first — values not in the email stay blank.`, () => {
+        if (tracker) {
+          state.tracker.unshift(normalizeTrackerRow(tracker, state.tracker.length));
+        }
+        if (event) {
+          state.events.unshift(normalizeEventRow({
+            ...event,
+            Event_ID: 'EVT-' + String(state.events.length + 1).padStart(2, '0'),
+            Status: event.Status || 'Upcoming'
+          }, state.events.length));
+        }
+        installs.forEach(row => {
+          const match = findInstallMatch(row);
+          if (match) {
+            Object.keys(row).forEach(k => {
+              const v = String(row[k] ?? '').trim();
+              if (v && INSTALL_HEADERS.includes(k)) match[k] = v;
+            });
+          } else {
+            const unit = normalizeInstallRow(row, state.installBase.length);
+            unit.Notes = [unit.Notes, 'Extracted from email — verify before field use.'].filter(Boolean).join(' ');
+            state.installBase.unshift(unit);
+          }
+        });
+        normalizeAllDates();
+        saveDataLocal(true);
+        renderAll();
+        showToast(`Added ${parts.join(', ')}.`, 'success');
+      });
     }
 
     // Second Brain Chat
