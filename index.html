@@ -1693,6 +1693,13 @@ Eng. Khaled Mansour, MIDOR`;
     let autoPushTimer = null;
     let modalLinks = [];
 
+    // Icon rendering is cosmetic. If the CDN is blocked, keep the app usable
+    // instead of throwing ReferenceError from every render pass.
+    function refreshIcons() {
+      if (typeof lucide === 'undefined' || typeof lucide.createIcons !== 'function') return;
+      try { lucide.createIcons(); } catch (_) {}
+    }
+
     const state = {
       activeTab: 'command',
       aiSubTab: 'log',
@@ -2976,7 +2983,7 @@ Eng. Khaled Mansour, MIDOR`;
       div.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium transition-all duration-200 ${styles[type] || styles.info}`;
       div.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0 ${icColor}"></i><span class="flex-1 leading-snug">${esc(msg)}</span>`;
       wrap.appendChild(div);
-      lucide.createIcons();
+      refreshIcons();
       setTimeout(() => {
         div.classList.add('opacity-0', 'translate-y-2');
         setTimeout(() => div.remove(), 220);
@@ -3135,7 +3142,7 @@ Eng. Khaled Mansour, MIDOR`;
       else if (state.activeTab === 'events') main.innerHTML = renderEventMemory();
       else if (state.activeTab === 'ai') main.innerHTML = renderAISecondBrain();
 
-      lucide.createIcons();
+      refreshIcons();
 
       if (state.activeTab === 'ai' && state.aiSubTab === 'chat') {
         const box = document.getElementById('chatScrollBox');
@@ -4412,7 +4419,7 @@ Eng. Khaled Mansour, MIDOR`;
           <button type="button" onclick="removeInstallLinkRow(${i})" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Remove link"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
         </div>
       `).join('');
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function openInstallModal(uid) {
@@ -5910,7 +5917,7 @@ Eng. Khaled Mansour, MIDOR`;
           </div>
         </section>
       `;
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function updateCfgFromSettings() {
@@ -5930,7 +5937,7 @@ Eng. Khaled Mansour, MIDOR`;
     // =========================================================================
     function openModal(id) {
       const m = document.getElementById(id);
-      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); lucide.createIcons(); }
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); refreshIcons(); }
     }
 
     function closeModal(id) {
