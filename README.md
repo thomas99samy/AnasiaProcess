@@ -63,10 +63,9 @@ at the repository root as `index.html`. Pushing to `main` triggers a production 
 ## Data
 
 All state lives in the browser (`localStorage`) with optional Google Sheets push/pull and
-local Excel (.xlsx) export via SheetJS. There is no backend. The pending full-sync client uses
-`apps-script-all-data.gs` to sync Tracker, Event Memory, Install Base, CRM Contacts, OIM forms,
-chat history and every dropdown list. See `GOOGLE_SHEET_SETUP.md`. The production site still
-runs the previous deployment until a new site deployment is approved.
+local Excel (.xlsx) export via SheetJS. There is no backend. The deployed full-sync client uses
+`apps-script-all-data.gs` / `Code.gs` to sync Tracker, Event Memory, Install Base, CRM Contacts,
+OIM forms, chat history and every dropdown list. See `GOOGLE_SHEET_SETUP.md`.
 
 ## Fixed
 
