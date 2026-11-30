@@ -895,6 +895,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold">Excel</span>
           </button>
 
+          <button onclick="switchTab('crm')" data-nav="crm" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+            <span class="flex items-center gap-2.5"><i data-lucide="users" class="w-4 h-4"></i><span>CRM Contacts</span></span>
+            <span id="navCrmCount" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">0</span>
+          </button>
+
           <button onclick="switchTab('events')" data-nav="events" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
             <span class="flex items-center gap-2.5"><i data-lucide="calendar-clock" class="w-4 h-4"></i><span>Event Memory</span></span>
             <span id="navEventCount" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">5</span>
@@ -1506,6 +1511,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       'Title', 'Linked_Ref', 'Stakeholders', 'Prep_or_Outcome', 'Status'
     ];
 
+    // Contacts captured from OIM preparation. Factory is the key used to bring
+    // the old name/contact forward when a later OIM is for the same factory.
+    const CRM_HEADERS = [
+      'Contact_ID', 'Factory', 'Company', 'Contact_Name', 'Address', 'Tel', 'Fax',
+      'Source_OIM', 'Source_Ref', 'Source_UID', 'Updated_At', 'Last_Used_At'
+    ];
+
     // One row per physical installed component. Customer is mandatory; Factory,
     // Site and Area_Line are optional sub-groups so mixed hierarchies work.
     const INSTALL_HEADERS = [
@@ -1669,6 +1681,8 @@ Eng. Khaled Mansour, MIDOR`;
       tracker: [],
       events: [],
       installBase: [],
+      contacts: [],
+      crm: { search: '', editingId: '' },
       lists: JSON.parse(JSON.stringify(DEFAULT_LISTS)),
       filters: { search: '', chip: 'all', status: 'All', account: 'All', sortBy: null, sortDir: 'asc' },
       installFilter: { search: '', customer: 'All', component: 'All', status: 'All', chip: 'all', groupBy: 'customer', sortBy: null, sortDir: 'asc' },
@@ -1747,6 +1761,21 @@ Eng. Khaled Mansour, MIDOR`;
       });
       if (!obj.Event_ID) obj.Event_ID = 'EVT-' + String(idx + 1).padStart(2, '0');
       if (!obj.Status) obj.Status = 'Upcoming';
+      return obj;
+    }
+
+    function normalizeCrmContact(raw, idx) {
+      const c = raw && typeof raw === 'object' ? raw : {};
+      const obj = {};
+      CRM_HEADERS.forEach(h => {
+        obj[h] = c[h] !== undefined && c[h] !== null ? String(c[h]).trim() : '';
+      });
+      obj.id = c.id || obj.Contact_ID || ('crm_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6));
+      obj.Contact_ID = obj.Contact_ID || obj.id;
+      const now = new Date().toISOString();
+      obj.Created_At = c.Created_At || obj.Created_At || now;
+      obj.Updated_At = obj.Updated_At || now;
+      obj.Last_Used_At = obj.Last_Used_At || obj.Updated_At;
       return obj;
     }
 
@@ -1852,6 +1881,9 @@ Eng. Khaled Mansour, MIDOR`;
           state.installBase = Array.isArray(d.installBase)
             ? d.installBase.map(normalizeInstallRow)
             : PRELOADED_INSTALL_BASE.map(normalizeInstallRow);
+          state.contacts = Array.isArray(d.contacts)
+            ? d.contacts.map(normalizeCrmContact)
+            : [];
           normalizeAllDates();
           state.chatHistory = Array.isArray(d.chatHistory) ? d.chatHistory : [];
           return;
@@ -1862,6 +1894,7 @@ Eng. Khaled Mansour, MIDOR`;
       state.tracker = PRELOADED_TRACKER.map(normalizeTrackerRow);
       state.events = PRELOADED_EVENTS.map(normalizeEventRow);
       state.installBase = PRELOADED_INSTALL_BASE.map(normalizeInstallRow);
+      state.contacts = [];
       state.chatHistory = [];
       normalizeAllDates();
     }
@@ -1877,6 +1910,7 @@ Eng. Khaled Mansour, MIDOR`;
           tracker: state.tracker,
           events: state.events,
           installBase: state.installBase,
+          contacts: state.contacts,
           chatHistory: state.chatHistory.slice(-24),
           savedAt: new Date().toISOString()
         }));
@@ -2017,7 +2051,7 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
     // =========================================================================
-    // 4. OPTION 1 — LOCAL EXCEL FILE SYSTEM ACCESS API + SHEETJS 5-TAB BUILDER
+    // 4. OPTION 1 — LOCAL EXCEL FILE SYSTEM ACCESS API + SHEETJS 6-TAB BUILDER
     // =========================================================================
     function buildExcelWorkbook() {
       if (typeof XLSX === 'undefined') throw new Error('SheetJS library failed to load.');
@@ -2104,6 +2138,18 @@ Eng. Khaled Mansour, MIDOR`;
         { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 44 }, { wch: 60 }
       ];
       XLSX.utils.book_append_sheet(wb, wsInstall, 'Install_Base');
+
+      // Sheet 6: CRM contacts captured from OIM preparation.
+      const crmAOA = [
+        CRM_HEADERS,
+        ...state.contacts.map(c => CRM_HEADERS.map(h => c[h] || ''))
+      ];
+      const wsCrm = XLSX.utils.aoa_to_sheet(crmAOA);
+      wsCrm['!cols'] = [
+        { wch: 16 }, { wch: 24 }, { wch: 24 }, { wch: 22 }, { wch: 36 }, { wch: 18 },
+        { wch: 18 }, { wch: 16 }, { wch: 20 }, { wch: 16 }, { wch: 22 }, { wch: 22 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsCrm, 'CRM_Contacts');
 
       return wb;
     }
@@ -2196,7 +2242,26 @@ Eng. Khaled Mansour, MIDOR`;
         if (units.length) importedInstall = units;
       }
 
-      return { trkSheetName, importedTracker, importedEvents, importedInstall };
+      let importedContacts = null;
+      const crmSheetName = wb.SheetNames.find(n => n.toLowerCase().replace(/[^a-z]/g, '') === 'crmcontacts');
+      if (crmSheetName) {
+        const crmRows = XLSX.utils.sheet_to_json(wb.Sheets[crmSheetName], { header: 1, defval: '' });
+        const header = (crmRows[0] || []).map(v => String(v ?? '').trim());
+        const contacts = [];
+        for (let m = 1; m < crmRows.length; m++) {
+          const cr = crmRows[m];
+          if (!cr.some(c => String(c || '').trim() !== '')) continue;
+          const obj = {};
+          CRM_HEADERS.forEach((h, idx) => {
+            const col = header.indexOf(h);
+            obj[h] = col >= 0 ? String(cr[col] ?? '').trim() : String(cr[idx] ?? '').trim();
+          });
+          if (obj.Factory || obj.Company || obj.Contact_Name) contacts.push(normalizeCrmContact(obj, m));
+        }
+        if (contacts.length) importedContacts = contacts;
+      }
+
+      return { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts };
     }
 
     async function linkLocalExcelFile() {
@@ -2221,7 +2286,7 @@ Eng. Khaled Mansour, MIDOR`;
 
         const file = await handle.getFile();
         const buf = await file.arrayBuffer();
-        const { trkSheetName, importedTracker, importedEvents, importedInstall } = parseExcelBuffer(buf);
+        const { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts } = parseExcelBuffer(buf);
 
         if (!importedTracker.length) {
           showToast(`No data rows found in "${file.name}" (${trkSheetName}).`, 'error');
@@ -2235,6 +2300,7 @@ Eng. Khaled Mansour, MIDOR`;
         state.tracker = importedTracker;
         if (importedEvents) state.events = importedEvents;
         if (importedInstall) state.installBase = importedInstall;
+        if (importedContacts) state.contacts = importedContacts;
         normalizeAllDates();
 
         saveDataLocal(false);
@@ -2295,7 +2361,7 @@ Eng. Khaled Mansour, MIDOR`;
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
-          const { trkSheetName, importedTracker, importedEvents, importedInstall } = parseExcelBuffer(e.target.result);
+          const { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts } = parseExcelBuffer(e.target.result);
           if (!importedTracker.length) {
             showToast('No valid Tracker rows found in file.', 'error');
             return;
@@ -2303,6 +2369,7 @@ Eng. Khaled Mansour, MIDOR`;
           state.tracker = importedTracker;
           if (importedEvents) state.events = importedEvents;
           if (importedInstall) state.installBase = importedInstall;
+          if (importedContacts) state.contacts = importedContacts;
           normalizeAllDates();
           saveDataLocal(true);
           addDiagLog('ok', `Imported ${importedTracker.length} rows from "${file.name}" (${trkSheetName}).`);
@@ -2790,6 +2857,7 @@ Eng. Khaled Mansour, MIDOR`;
       install: ['Install Base Tracker', 'Dashboard, filters and component history for installed valves, actuators, positioners and other components'],
       commission: ['Commission Gate & Summary', 'Commission readiness, blocked invoices/OIM items, and inline updates across all jobs'],
       oim: ['OIM Preparation', 'Prefill the supplied Excel template from Tracker data, complete the remaining fields, and download the workbook'],
+      crm: ['CRM Contacts', 'Saved OIM contacts grouped by factory, ready to reuse on later documents'],
       events: ['Event Memory', 'Scheduled site visits, warehouse actuator assemblies, PO verifications & follow-ups'],
       ai: ['AI Second Brain (Gemini)', 'Structured /log email parser & live context-aware Second Brain Chat']
     };
@@ -2883,6 +2951,7 @@ Eng. Khaled Mansour, MIDOR`;
       const upcomingCount = state.events.filter(e => ['Upcoming', 'Rescheduled', 'Overdue'].includes(effectiveEventStatus(e))).length;
       document.getElementById('navPipelineCount').textContent = state.tracker.length;
       document.getElementById('navInstallCount').textContent = state.installBase.length;
+      document.getElementById('navCrmCount').textContent = state.contacts.length;
       document.getElementById('navEventCount').textContent = upcomingCount;
       const commBadge = document.getElementById('navCommCount');
       commBadge.textContent = gapCount;
@@ -2898,6 +2967,7 @@ Eng. Khaled Mansour, MIDOR`;
       else if (state.activeTab === 'install') main.innerHTML = renderInstallBase();
       else if (state.activeTab === 'commission') main.innerHTML = renderCommissionGate();
       else if (state.activeTab === 'oim') main.innerHTML = renderOimPreparation();
+      else if (state.activeTab === 'crm') main.innerHTML = renderCrmContacts();
       else if (state.activeTab === 'events') main.innerHTML = renderEventMemory();
       else if (state.activeTab === 'ai') main.innerHTML = renderAISecondBrain();
 
@@ -4263,7 +4333,7 @@ Eng. Khaled Mansour, MIDOR`;
         showToast('Illustrative install-base sample loaded.', 'success');
       };
       if (state.installBase.length) {
-        showConfirm('Replace Install Base', 'Replace all current installed components with the Abu Qir source rows? Your current components will be lost.', apply);
+        showConfirm('Replace Install Base', 'Replace all current installed components with the illustrative sample rows? Your current components will be lost.', apply);
       } else apply();
     }
 
@@ -4361,6 +4431,143 @@ Eng. Khaled Mansour, MIDOR`;
       return `${String(idx + 1).padStart(2, '0')} • ${r.Customer || 'No customer'} • ${ref}${subject}`;
     }
 
+    const OIM_CONTACT_KEYS = ['to', 'company', 'contactName', 'address', 'tel', 'fax'];
+
+    function crmKey(value) {
+      return String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+
+    function oimContactFactory(form, row) {
+      return String((form && form.to) || (form && form.company) || (row && row.Customer) || '').trim();
+    }
+
+    function oimFormHasContactData(form) {
+      // Factory/company are prefilled from Tracker. Only save a CRM row when
+      // the user actually entered a contact detail beyond those defaults.
+      return ['contactName', 'address', 'tel', 'fax'].some(k => String((form && form[k]) || '').trim());
+    }
+
+    function findOimContactsForFactory(factory) {
+      const key = crmKey(factory);
+      if (!key) return [];
+      return state.contacts
+        .filter(c => crmKey(c.Factory) === key || crmKey(c.Company) === key)
+        .sort((a, b) => String(b.Last_Used_At || b.Updated_At || '').localeCompare(String(a.Last_Used_At || a.Updated_At || '')));
+    }
+
+    function applyOimContactToForm(contact, targetForm) {
+      if (!contact) return;
+      const form = targetForm || state.oim.form;
+      if (!form) return;
+      form.to = String(contact.Factory || contact.Company || form.to || '').trim();
+      form.company = String(contact.Company || contact.Factory || '').trim();
+      form.contactName = String(contact.Contact_Name || '').trim();
+      form.address = String(contact.Address || '').trim();
+      form.tel = String(contact.Tel || '').trim();
+      form.fax = String(contact.Fax || '').trim();
+    }
+
+    function saveOimContactFromForm(options) {
+      const opts = options || {};
+      const form = state.oim.form || {};
+      const row = state.tracker.find(r => r._uid === state.oim.uid);
+      if (!oimFormHasContactData(form)) return false;
+
+      const factory = oimContactFactory(form, row);
+      const company = String(form.company || factory || '').trim();
+      const contactName = String(form.contactName || '').trim();
+      const address = String(form.address || '').trim();
+      const tel = String(form.tel || '').trim();
+      const fax = String(form.fax || '').trim();
+      const fk = crmKey(factory);
+      const ck = crmKey(company);
+      const nk = crmKey(contactName);
+      if (!fk && !ck && !nk) return false;
+
+      let idx = -1;
+      if (nk && fk) idx = state.contacts.findIndex(c => crmKey(c.Factory) === fk && crmKey(c.Contact_Name) === nk);
+      if (idx < 0 && nk && ck) idx = state.contacts.findIndex(c => crmKey(c.Company) === ck && crmKey(c.Contact_Name) === nk);
+      if (idx < 0 && !nk && fk && ck) idx = state.contacts.findIndex(c => crmKey(c.Factory) === fk && crmKey(c.Company) === ck && !crmKey(c.Contact_Name));
+      if (idx < 0 && nk && fk && ck) idx = state.contacts.findIndex(c => crmKey(c.Factory) === fk && !crmKey(c.Contact_Name) && crmKey(c.Company) === ck);
+
+      const now = new Date().toISOString();
+      const existing = idx >= 0 ? state.contacts[idx] : null;
+      const contact = normalizeCrmContact({
+        id: existing ? existing.id : '',
+        Contact_ID: existing ? existing.Contact_ID : '',
+        Created_At: existing ? existing.Created_At : now,
+        Factory: factory || (existing ? existing.Factory : ''),
+        Company: company || (existing ? existing.Company : ''),
+        Contact_Name: contactName,
+        Address: address,
+        Tel: tel,
+        Fax: fax,
+        Source_OIM: String(form.oimNumber || '').trim() || (existing ? existing.Source_OIM : ''),
+        Source_Ref: String(form.offerRef || '').trim() || (existing ? existing.Source_Ref : ''),
+        Source_UID: state.oim.uid || (existing ? existing.Source_UID : ''),
+        Updated_At: now,
+        Last_Used_At: now
+      }, idx >= 0 ? idx : state.contacts.length);
+
+      if (existing) state.contacts[idx] = contact;
+      else state.contacts.push(contact);
+      saveDataLocal(false);
+      if (!opts.silent) showToast(existing ? 'Contact updated in CRM.' : 'Contact saved to CRM.', 'success');
+      return true;
+    }
+
+    function useCrmContactInOim(id) {
+      const contact = state.contacts.find(c => c.id === id || c.Contact_ID === id);
+      if (!contact) return;
+      if (!state.oim.uid || !state.oim.form || !Object.keys(state.oim.form).length) ensureOimSelection();
+      applyOimContactToForm(contact);
+      contact.Last_Used_At = new Date().toISOString();
+      saveDataLocal(false);
+      state.activeTab = 'oim';
+      renderAll();
+      showToast(`Applied ${contact.Contact_Name || 'saved contact'} to this OIM.`, 'success');
+    }
+
+    function renderOimContactSuggestions(row) {
+      const factory = oimContactFactory(state.oim.form || {}, row);
+      const contacts = findOimContactsForFactory(factory);
+      const empty = `
+        <section class="mt-5 bg-white rounded-2xl border border-slate-200 border-dashed p-5 shadow-2xs">
+          <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <i data-lucide="users" class="w-4 h-4 text-emerald-500"></i> Saved contacts
+          </div>
+          <p class="text-sm text-slate-600 mt-2">No saved contact for ${factory ? esc(factory) : 'this factory'} yet. Enter the details below and use “Save contact to CRM” to keep them for the next OIM.</p>
+        </section>`;
+      if (!contacts.length) return empty;
+
+      return `
+        <section class="mt-5 bg-white rounded-2xl border border-emerald-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-3 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Saved contacts for this factory</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Prefilled from CRM; click use to replace the current contact details.</p>
+            </div>
+            <span class="text-[10px] font-mono text-emerald-700">${contacts.length} saved</span>
+          </div>
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            ${contacts.map(c => `
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900 truncate">${esc(c.Contact_Name || 'Unnamed contact')}</p>
+                    <p class="text-[11px] text-slate-500 truncate">${esc(c.Company || c.Factory || '—')}</p>
+                  </div>
+                  <button onclick="useCrmContactInOim('${esc(c.id)}')" class="shrink-0 px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 text-[10px] font-bold">Use in OIM</button>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-2 truncate">${esc(c.Tel || 'No tel saved')}${c.Fax ? ' • Fax ' + esc(c.Fax) : ''}</p>
+                <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">${esc(c.Address || 'No address saved')}</p>
+                <p class="text-[10px] text-slate-400 mt-2 font-mono">Last used ${esc(String(c.Last_Used_At || c.Updated_At || '').slice(0, 10))}</p>
+              </div>
+            `).join('')}
+          </div>
+        </section>`;
+    }
+
     function buildOimForm(row) {
       const form = {};
       OIM_FIELDS.forEach(f => { form[f.key] = ''; });
@@ -4373,8 +4580,10 @@ Eng. Khaled Mansour, MIDOR`;
       form.to = String(row.Customer || '').trim();
       form.company = String(row.Customer || '').trim();
       form.salesEngineer = String(row['Follow Up'] || '').trim();
-      form.preparedBy = String(row['Follow Up'] || '').trim() || 'Mina Ayman';
+      form.preparedBy = String(row['Follow Up'] || '').trim();
       form.objectOfSupply = String(row.Subject || '').trim();
+      const savedContacts = findOimContactsForFactory(String(row.Customer || '').trim());
+      if (savedContacts.length) applyOimContactToForm(savedContacts[0], form);
       return form;
     }
 
@@ -4428,6 +4637,7 @@ Eng. Khaled Mansour, MIDOR`;
     function updateOimField(key, value) {
       if (!Object.prototype.hasOwnProperty.call(state.oim.form, key)) return;
       state.oim.form[key] = String(value ?? '');
+      if (OIM_CONTACT_KEYS.includes(key)) saveOimContactFromForm({ silent: true });
     }
 
     function resetOimForm() {
@@ -4539,7 +4749,9 @@ Eng. Khaled Mansour, MIDOR`;
                 <h3 class="text-sm font-bold text-slate-900">${esc(sec.title)}</h3>
                 <p class="text-[11px] text-slate-500 mt-0.5">${esc(sec.hint)}</p>
               </div>
-              <span class="text-[10px] font-mono text-slate-400">${fields.length} cells</span>
+              ${sec.id === 'customer'
+                ? `<button onclick="saveOimContactFromForm()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold"><i data-lucide="user-plus" class="w-3 h-3"></i> Save contact to CRM</button>`
+                : `<span class="text-[10px] font-mono text-slate-400">${fields.length} cells</span>`}
             </div>
             <div class="p-5 grid grid-cols-1 md:grid-cols-2 ${sec.cols === 3 ? 'xl:grid-cols-3' : ''} gap-4">
               ${fields.map(f => `
@@ -4556,7 +4768,7 @@ Eng. Khaled Mansour, MIDOR`;
         `;
       }).join('');
 
-      return `${picker}${summary}<div class="mt-5 space-y-5">${sections}</div>`;
+      return `${picker}${summary}${renderOimContactSuggestions(row)}<div class="mt-5 space-y-5">${sections}</div>`;
     }
 
     function base64ToUint8Array(base64) {
@@ -4612,6 +4824,7 @@ Eng. Khaled Mansour, MIDOR`;
         let sheetXml = await sheetEntry.async('string');
 
         const form = state.oim.form;
+        saveOimContactFromForm({ silent: true });
         sheetXml = setOimCell(sheetXml, 'A3', form.oimNumber ? `(OIM # ${form.oimNumber})` : '(OIM #         )');
         sheetXml = setOimCell(sheetXml, 'A4', form.mc ? `(M&C / ${form.mc})` : '(   M&C      /         )');
         OIM_FIELDS.filter(f => !['oimNumber', 'mc'].includes(f.key)).forEach(f => {
@@ -4655,6 +4868,189 @@ Eng. Khaled Mansour, MIDOR`;
       } catch (err) {
         showToast(`OIM download failed: ${err.message}`, 'error');
       }
+    }
+
+    // =========================================================================
+    // CRM CONTACTS — saved OIM contacts by factory
+    // =========================================================================
+    function crmContactById(id) {
+      return state.contacts.find(c => c.id === id || c.Contact_ID === id);
+    }
+
+    function crmInput(key, label, placeholder, value) {
+      const id = `crm_${key}`;
+      return `
+        <div>
+          <label for="${id}" class="block text-xs font-semibold text-slate-700 mb-1">${esc(label)}</label>
+          <input id="${id}" type="text" value="${esc(value || '')}" placeholder="${esc(placeholder)}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+        </div>`;
+    }
+
+    function renderCrmContactList() {
+      if (!state.contacts.length) {
+        return `
+          <div class="p-10 text-center text-slate-500">
+            <i data-lucide="users" class="w-8 h-8 mx-auto mb-3 text-emerald-500"></i>
+            <p class="text-sm font-semibold text-slate-700">No contacts saved yet.</p>
+            <p class="text-xs mt-1">Add one here, or save the contact fields while preparing an OIM.</p>
+          </div>`;
+      }
+
+      const searchEl = document.getElementById('crmSearch');
+      const query = crmKey(searchEl ? searchEl.value : state.crm.search);
+      const rows = state.contacts
+        .filter(c => !query || [c.Factory, c.Company, c.Contact_Name, c.Tel, c.Address].some(v => crmKey(v).includes(query)))
+        .sort((a, b) => String(b.Last_Used_At || b.Updated_At || '').localeCompare(String(a.Last_Used_At || a.Updated_At || '')));
+
+      if (!rows.length) {
+        return `<div class="p-8 text-center text-sm text-slate-500">No contacts match “${esc(searchEl ? searchEl.value : state.crm.search)}”.</div>`;
+      }
+
+      return `
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="text-left text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <th class="px-3 py-2.5">Factory / Customer</th>
+                <th class="px-3 py-2.5">Company</th>
+                <th class="px-3 py-2.5">Contact</th>
+                <th class="px-3 py-2.5">Tel / Fax</th>
+                <th class="px-3 py-2.5">Source</th>
+                <th class="px-3 py-2.5">Last used</th>
+                <th class="px-3 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(c => `
+                <tr class="border-b border-slate-100 hover:bg-slate-50/70">
+                  <td class="px-3 py-3 font-semibold text-slate-900">${esc(c.Factory || '—')}</td>
+                  <td class="px-3 py-3 text-slate-700">${esc(c.Company || '—')}</td>
+                  <td class="px-3 py-3">
+                    <div class="font-semibold text-slate-800">${esc(c.Contact_Name || 'Unnamed')}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${esc(c.Address || 'No address saved')}</div>
+                  </td>
+                  <td class="px-3 py-3 font-mono text-slate-600">${esc(c.Tel || '—')}${c.Fax ? ' / ' + esc(c.Fax) : ''}</td>
+                  <td class="px-3 py-3 text-slate-500">${esc(c.Source_OIM || c.Source_Ref || 'Manual')}</td>
+                  <td class="px-3 py-3 font-mono text-slate-400">${esc(String(c.Last_Used_At || c.Updated_At || '').slice(0, 10))}</td>
+                  <td class="px-3 py-3">
+                    <div class="flex items-center justify-end gap-1.5">
+                      <button onclick="useCrmContactInOim('${esc(c.id)}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Use in OIM</button>
+                      <button onclick="editCrmContact('${esc(c.id)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">Edit</button>
+                      <button onclick="deleteCrmContact('${esc(c.id)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderCrmContacts() {
+      const editing = state.crm.editingId ? crmContactById(state.crm.editingId) : null;
+      const v = editing || {};
+      return `
+        <section id="crmFormCard" class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">${editing ? 'Edit contact' : 'Add contact'}</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Factory is the lookup key. Contacts saved here appear automatically on the next OIM for the same factory.</p>
+            </div>
+            <span class="text-[10px] font-mono text-slate-400">${state.contacts.length} saved</span>
+          </div>
+          <form onsubmit="event.preventDefault(); saveCrmContactFromForm();" class="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${crmInput('factory', 'Factory / Customer *', 'e.g. Savola United Sugar', v.Factory)}
+            ${crmInput('company', 'Company', 'Billing or site company', v.Company)}
+            ${crmInput('contactName', 'Contact Name', 'Name of contact person', v.Contact_Name)}
+            ${crmInput('address', 'Address', 'Street, city, country', v.Address)}
+            ${crmInput('tel', 'Tel.', 'Phone number', v.Tel)}
+            ${crmInput('fax', 'Fax', 'Fax number', v.Fax)}
+            <div class="md:col-span-2 xl:col-span-3 flex flex-wrap items-center gap-2">
+              <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                <i data-lucide="${editing ? 'save' : 'user-plus'}" class="w-4 h-4"></i> ${editing ? 'Update contact' : 'Add contact'}
+              </button>
+              ${editing ? `<button type="button" onclick="cancelCrmEdit()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancel edit</button>` : ''}
+              <span class="text-[11px] text-slate-400">* Required to match future OIM documents.</span>
+            </div>
+          </form>
+        </section>
+
+        <section class="mt-5 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Saved contacts</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Search by factory, company, contact, phone or address.</p>
+            </div>
+            <input id="crmSearch" type="text" value="${esc(state.crm.search)}" oninput="state.crm.search=this.value; document.getElementById('crmContactList').innerHTML=renderCrmContactList();" placeholder="Search contacts..." class="px-3 py-2 text-xs rounded-xl border border-slate-300 w-64 focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <div id="crmContactList">${renderCrmContactList()}</div>
+        </section>`;
+    }
+
+    function saveCrmContactFromForm() {
+      const get = key => {
+        const el = document.getElementById(`crm_${key}`);
+        return el ? String(el.value || '').trim() : '';
+      };
+      const factory = get('factory');
+      const company = get('company');
+      const contactName = get('contactName');
+      if (!factory && !company && !contactName) {
+        showToast('Enter at least a factory, company or contact name.', 'info');
+        return;
+      }
+      const idx = state.crm.editingId ? state.contacts.findIndex(c => c.id === state.crm.editingId || c.Contact_ID === state.crm.editingId) : -1;
+      const existing = idx >= 0 ? state.contacts[idx] : null;
+      const now = new Date().toISOString();
+      const contact = normalizeCrmContact({
+        id: existing ? existing.id : '',
+        Contact_ID: existing ? existing.Contact_ID : '',
+        Created_At: existing ? existing.Created_At : now,
+        Factory: factory,
+        Company: company,
+        Contact_Name: contactName,
+        Address: get('address'),
+        Tel: get('tel'),
+        Fax: get('fax'),
+        Source_OIM: existing ? existing.Source_OIM : '',
+        Source_Ref: existing ? existing.Source_Ref : '',
+        Source_UID: existing ? existing.Source_UID : '',
+        Updated_At: now,
+        Last_Used_At: existing ? existing.Last_Used_At : now
+      }, idx >= 0 ? idx : state.contacts.length);
+      if (existing) state.contacts[idx] = contact;
+      else state.contacts.push(contact);
+      state.crm.editingId = '';
+      saveDataLocal(false);
+      renderAll();
+      showToast(existing ? 'Contact updated.' : 'Contact added to CRM.', 'success');
+    }
+
+    function editCrmContact(id) {
+      const contact = crmContactById(id);
+      if (!contact) return;
+      state.crm.editingId = contact.id;
+      renderAll();
+      const card = document.getElementById('crmFormCard');
+      if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const first = document.getElementById('crm_factory');
+      if (first) first.focus();
+    }
+
+    function cancelCrmEdit() {
+      state.crm.editingId = '';
+      renderAll();
+    }
+
+    function deleteCrmContact(id) {
+      const idx = state.contacts.findIndex(c => c.id === id || c.Contact_ID === id);
+      if (idx < 0) return;
+      const label = state.contacts[idx].Contact_Name || state.contacts[idx].Factory || 'contact';
+      state.contacts.splice(idx, 1);
+      if (state.crm.editingId === id) state.crm.editingId = '';
+      saveDataLocal(false);
+      renderAll();
+      showToast(`Deleted ${label} from CRM.`, 'info');
     }
 
     function renderCommissionGate() {
