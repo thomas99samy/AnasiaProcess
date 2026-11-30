@@ -8,7 +8,7 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 - Production: https://anasiaprocess.vercel.app (protected by Vercel Authentication)
 - Preview deployments: protected by Vercel Authentication
 - Vercel project: `anasiaprocess`
-- Deployed from commit `48d2e79a03f91d3c9003469206bd165944dbef9a`; local `index.html` includes the Version E Install Base UI.
+- Deployed from commit `a7bbafc` (`Add reusable CRM contacts for OIM preparation`); local `index.html` includes the Version E Install Base UI and CRM Contacts.
 
 ## Fallback
 
@@ -20,7 +20,7 @@ hash verification script. See `fallback/live-2026-11-29-commit-6a564d0/RESTORE.m
 ## Structure
 
 ```
-index.html      # full app + Version E Install Base UI; deployed in commit 48d2e79
+index.html      # full app + Version E Install Base UI + CRM Contacts; deployed in commit a7bbafc
 api/gemini.js   # POST /api/gemini — Gemini proxy, key held in Vercel env
 api/sheets.js   # GET/POST /api/sheets — Apps Script proxy, URL held in Vercel env
 apps-script.gs  # reference copy of the bound Apps Script (secret + rowNum upsert)
@@ -63,7 +63,10 @@ at the repository root as `index.html`. Pushing to `main` triggers a production 
 ## Data
 
 All state lives in the browser (`localStorage`) with optional Google Sheets push/pull and
-local Excel (.xlsx) export via SheetJS. There is no backend.
+local Excel (.xlsx) export via SheetJS. There is no backend. The pending full-sync client uses
+`apps-script-all-data.gs` to sync Tracker, Event Memory, Install Base, CRM Contacts, OIM forms,
+chat history and every dropdown list. See `GOOGLE_SHEET_SETUP.md`. The production site still
+runs the previous deployment until a new site deployment is approved.
 
 ## Fixed
 

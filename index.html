@@ -1515,7 +1515,25 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     // the old name/contact forward when a later OIM is for the same factory.
     const CRM_HEADERS = [
       'Contact_ID', 'Factory', 'Company', 'Contact_Name', 'Address', 'Tel', 'Fax',
-      'Source_OIM', 'Source_Ref', 'Source_UID', 'Updated_At', 'Last_Used_At'
+      'Source_OIM', 'Source_Ref', 'Source_UID', 'Updated_At', 'Last_Used_At', 'Created_At'
+    ];
+
+    // Every editable OIM field is stored as one row per Tracker job so the
+    // complete form can travel to Google Sheets with the rest of the app data.
+    const OIM_FORM_HEADERS = [
+      'Form_ID', 'Source_UID', 'OIM_Number', 'Updated_At',
+      ...OIM_FIELDS.map(f => f.key)
+    ];
+
+    const CHAT_HEADERS = ['Chat_ID', 'Timestamp', 'Role', 'Text'];
+
+    const LIST_HEADERS = [
+      'Status', 'Follow_Up', 'Account', 'Type',
+      'Event_Types', 'Event_Statuses', 'Install_Status', 'Install_Component_Types'
+    ];
+    const LIST_KEYS = [
+      'status', 'followUp', 'account', 'type',
+      'eventTypes', 'eventStatuses', 'installStatus', 'installComponentTypes'
     ];
 
     // One row per physical installed component. Customer is mandatory; Factory,
@@ -1682,6 +1700,7 @@ Eng. Khaled Mansour, MIDOR`;
       events: [],
       installBase: [],
       contacts: [],
+      oimForms: [],
       crm: { search: '', editingId: '' },
       lists: JSON.parse(JSON.stringify(DEFAULT_LISTS)),
       filters: { search: '', chip: 'all', status: 'All', account: 'All', sortBy: null, sortDir: 'asc' },
@@ -1770,12 +1789,43 @@ Eng. Khaled Mansour, MIDOR`;
       CRM_HEADERS.forEach(h => {
         obj[h] = c[h] !== undefined && c[h] !== null ? String(c[h]).trim() : '';
       });
+      const rn = Number(c.rowNum);
+      obj._rowNum = Number.isInteger(rn) && rn >= 2 ? rn : null;
       obj.id = c.id || obj.Contact_ID || ('crm_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6));
       obj.Contact_ID = obj.Contact_ID || obj.id;
       const now = new Date().toISOString();
       obj.Created_At = c.Created_At || obj.Created_At || now;
       obj.Updated_At = obj.Updated_At || now;
       obj.Last_Used_At = obj.Last_Used_At || obj.Updated_At;
+      return obj;
+    }
+
+    function normalizeOimForm(raw, idx) {
+      const f = raw && typeof raw === 'object' ? raw : {};
+      const obj = {};
+      OIM_FORM_HEADERS.forEach(h => {
+        obj[h] = f[h] !== undefined && f[h] !== null ? String(f[h]) : '';
+      });
+      const rn = Number(f.rowNum);
+      obj._rowNum = Number.isInteger(rn) && rn >= 2 ? rn : null;
+      obj.Form_ID = obj.Form_ID || obj.Source_UID || ('oimf_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6));
+      obj.Source_UID = obj.Source_UID || obj.Form_ID;
+      obj.Updated_At = obj.Updated_At || new Date().toISOString();
+      return obj;
+    }
+
+    function normalizeChatEntry(raw, idx) {
+      const m = raw && typeof raw === 'object' ? raw : {};
+      const rn = Number(m.rowNum);
+      const obj = {
+        _rowNum: Number.isInteger(rn) && rn >= 2 ? rn : null,
+        Chat_ID: m.Chat_ID || ('chat_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)),
+        Timestamp: m.Timestamp || m.timestamp || new Date().toISOString()
+      };
+      obj.Role = m.Role || m.role || 'user';
+      obj.Text = m.Text !== undefined && m.Text !== null ? String(m.Text) : String(m.text || '');
+      obj.role = obj.Role;
+      obj.text = obj.Text;
       return obj;
     }
 
@@ -1884,8 +1934,13 @@ Eng. Khaled Mansour, MIDOR`;
           state.contacts = Array.isArray(d.contacts)
             ? d.contacts.map(normalizeCrmContact)
             : [];
+          state.oimForms = Array.isArray(d.oimForms)
+            ? d.oimForms.map(normalizeOimForm)
+            : [];
           normalizeAllDates();
-          state.chatHistory = Array.isArray(d.chatHistory) ? d.chatHistory : [];
+          state.chatHistory = Array.isArray(d.chatHistory)
+            ? d.chatHistory.map(normalizeChatEntry)
+            : [];
           return;
         }
       } catch (e) {
@@ -1895,6 +1950,7 @@ Eng. Khaled Mansour, MIDOR`;
       state.events = PRELOADED_EVENTS.map(normalizeEventRow);
       state.installBase = PRELOADED_INSTALL_BASE.map(normalizeInstallRow);
       state.contacts = [];
+      state.oimForms = [];
       state.chatHistory = [];
       normalizeAllDates();
     }
@@ -1911,7 +1967,8 @@ Eng. Khaled Mansour, MIDOR`;
           events: state.events,
           installBase: state.installBase,
           contacts: state.contacts,
-          chatHistory: state.chatHistory.slice(-24),
+          oimForms: state.oimForms,
+          chatHistory: state.chatHistory.slice(-24).map(normalizeChatEntry),
           savedAt: new Date().toISOString()
         }));
       } catch (_) {}
@@ -1957,18 +2014,38 @@ Eng. Khaled Mansour, MIDOR`;
         if (Array.isArray(data.events)) {
           state.events = data.events.map(normalizeEventRow);
         }
-        // Graceful fallback: an older Apps Script has no Install_Base tab and
-        // simply omits this field. Keep the local snapshot in that case.
+        // Older scripts omit these fields; keep the local snapshot in that case.
         if (Array.isArray(data.installBase)) {
           state.installBase = data.installBase.map(normalizeInstallRow);
         } else {
           addDiagLog('warn', 'Pulled sheets have no installBase payload — local Install Base kept.');
         }
+        if (Array.isArray(data.contacts)) {
+          state.contacts = data.contacts.map(normalizeCrmContact);
+        }
+        if (Array.isArray(data.oimForms)) {
+          state.oimForms = data.oimForms.map(normalizeOimForm);
+        }
+        if (Array.isArray(data.chatHistory)) {
+          state.chatHistory = data.chatHistory.slice(-24).map(normalizeChatEntry);
+        }
+        if (state.oim.uid) {
+          const savedForm = findOimFormForUid(state.oim.uid);
+          if (savedForm) {
+            OIM_FIELDS.forEach(f => {
+              if (String(savedForm[f.key] || '').trim()) state.oim.form[f.key] = String(savedForm[f.key]);
+            });
+          }
+        }
         normalizeAllDates();
         if (data.lists) {
-          // Status vocabulary is app-owned; never let an older sheet payload restore it.
+          // Status vocabulary is app-owned; never let a sheet payload restore it.
           state.lists.status = ALL_STATUSES.slice();
-          if (Array.isArray(data.lists.type) && data.lists.type.length) state.lists.type = data.lists.type;
+          LIST_KEYS.forEach(k => {
+            if (k !== 'status' && Array.isArray(data.lists[k]) && data.lists[k].length) {
+              state.lists[k] = data.lists[k];
+            }
+          });
         }
 
         const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1976,10 +2053,10 @@ Eng. Khaled Mansour, MIDOR`;
         state.sync.sheetsLastSynced = timeNow;
         state.sync.sheetsTitle = data.spreadsheetTitle || 'Commition';
         saveDataLocal(false);
-        addDiagLog('ok', `Pulled ${state.tracker.length} tracker rows, ${state.events.length} events & ${state.installBase.length} install components from "${state.sync.sheetsTitle}".`);
+        addDiagLog('ok', `Pulled ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts, ${state.oimForms.length} OIM forms & ${state.chatHistory.length} chat messages from "${state.sync.sheetsTitle}".`);
         renderAll();
         if (isModalOpen('settingsModal')) renderSettingsBody();
-        showToast(`Sheets Synced: ${state.tracker.length} rows, ${state.events.length} events & ${state.installBase.length} components loaded.`, 'success');
+        showToast(`Sheets Synced: ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts.`, 'success');
         return true;
       } catch (err) {
         state.sync.sheetsStatus = 'error';
@@ -2019,7 +2096,15 @@ Eng. Khaled Mansour, MIDOR`;
           token: (state.cfg.sheetsToken || '').trim(),
           tracker: rowsForSync(state.tracker, TRACKER_HEADERS),
           events: rowsForSync(state.events, EVENT_HEADERS),
-          installBase: rowsForSync(state.installBase, INSTALL_HEADERS)
+          installBase: rowsForSync(state.installBase, INSTALL_HEADERS),
+          contacts: rowsForSync(state.contacts, CRM_HEADERS),
+          oimForms: rowsForSync(state.oimForms, OIM_FORM_HEADERS),
+          chatHistory: rowsForSync(state.chatHistory.map(normalizeChatEntry), CHAT_HEADERS),
+          lists: (() => {
+            const out = {};
+            LIST_KEYS.forEach(k => { out[k] = Array.isArray(state.lists[k]) ? state.lists[k].slice() : []; });
+            return out;
+          })()
         };
 
         const res = await fetch(endpoint, {
@@ -2035,8 +2120,8 @@ Eng. Khaled Mansour, MIDOR`;
         const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         state.sync.sheetsStatus = 'synced';
         state.sync.sheetsLastSynced = timeNow;
-        addDiagLog('ok', `${isAuto ? 'Auto-pushed' : 'Pushed'} ${state.tracker.length} tracker rows, ${state.events.length} events & ${state.installBase.length} install components to Google Sheets.`);
-        showToast(isAuto ? `Auto-pushed to Sheets (${timeNow})` : `Pushed ${state.tracker.length} rows, ${state.events.length} events & ${state.installBase.length} components.`, 'success');
+        addDiagLog('ok', `${isAuto ? 'Auto-pushed' : 'Pushed'} ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts, ${state.oimForms.length} OIM forms & ${state.chatHistory.length} chat messages to Google Sheets.`);
+        showToast(isAuto ? `Auto-pushed all data to Sheets (${timeNow})` : `Pushed all data: ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts.`, 'success');
         return true;
       } catch (err) {
         state.sync.sheetsStatus = 'error';
@@ -2051,7 +2136,7 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
     // =========================================================================
-    // 4. OPTION 1 — LOCAL EXCEL FILE SYSTEM ACCESS API + SHEETJS 6-TAB BUILDER
+    // 4. OPTION 1 — LOCAL EXCEL FILE SYSTEM ACCESS API + SHEETJS 8-TAB BUILDER
     // =========================================================================
     function buildExcelWorkbook() {
       if (typeof XLSX === 'undefined') throw new Error('SheetJS library failed to load.');
@@ -2113,16 +2198,14 @@ Eng. Khaled Mansour, MIDOR`;
       wsSummary['!cols'] = [{ wch: 46 }, { wch: 11 }, { wch: 10 }, { wch: 13 }, { wch: 11 }, { wch: 11 }, { wch: 11 }];
       XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
 
-      // Sheet 4: Lists (Dropdown Enums)
-      const maxLen = Math.max(state.lists.status.length, state.lists.type.length);
-      const listsAOA = [['Status', '', '', 'Type']];
-      for (let i = 0; i < maxLen; i++) {
-        listsAOA.push([
-          state.lists.status[i] || '', '', '',
-          state.lists.type[i] || ''
-        ]);
+      // Sheet 4: Lists (every dropdown source, aligned with Google Sheets)
+      const listRows = [LIST_HEADERS];
+      const listMax = Math.max(...LIST_KEYS.map(k => (state.lists[k] || []).length), 1);
+      for (let i = 0; i < listMax; i++) {
+        listRows.push(LIST_KEYS.map(k => String((state.lists[k] || [])[i] || '')));
       }
-      const wsLists = XLSX.utils.aoa_to_sheet(listsAOA);
+      const wsLists = XLSX.utils.aoa_to_sheet(listRows);
+      wsLists['!cols'] = LIST_HEADERS.map(() => ({ wch: 22 }));
       XLSX.utils.book_append_sheet(wb, wsLists, 'Lists');
 
       // Sheet 5: Install_Base (19 columns — component type + JSON links)
@@ -2147,9 +2230,28 @@ Eng. Khaled Mansour, MIDOR`;
       const wsCrm = XLSX.utils.aoa_to_sheet(crmAOA);
       wsCrm['!cols'] = [
         { wch: 16 }, { wch: 24 }, { wch: 24 }, { wch: 22 }, { wch: 36 }, { wch: 18 },
-        { wch: 18 }, { wch: 16 }, { wch: 20 }, { wch: 16 }, { wch: 22 }, { wch: 22 }
+        { wch: 18 }, { wch: 16 }, { wch: 20 }, { wch: 16 }, { wch: 22 }, { wch: 22 },
+        { wch: 22 }
       ];
       XLSX.utils.book_append_sheet(wb, wsCrm, 'CRM_Contacts');
+
+      // Sheet 7: every editable OIM form field, one row per Tracker job.
+      const oimFormAOA = [
+        OIM_FORM_HEADERS,
+        ...state.oimForms.map(f => OIM_FORM_HEADERS.map(h => f[h] || ''))
+      ];
+      const wsOimForms = XLSX.utils.aoa_to_sheet(oimFormAOA);
+      wsOimForms['!cols'] = OIM_FORM_HEADERS.map(() => ({ wch: 18 }));
+      XLSX.utils.book_append_sheet(wb, wsOimForms, 'OIM_Forms');
+
+      // Sheet 8: AI chat history.
+      const chatAOA = [
+        CHAT_HEADERS,
+        ...state.chatHistory.map(m => CHAT_HEADERS.map(h => m[h] || ''))
+      ];
+      const wsChat = XLSX.utils.aoa_to_sheet(chatAOA);
+      wsChat['!cols'] = [{ wch: 20 }, { wch: 24 }, { wch: 10 }, { wch: 80 }];
+      XLSX.utils.book_append_sheet(wb, wsChat, 'Chat_History');
 
       return wb;
     }
@@ -2261,7 +2363,63 @@ Eng. Khaled Mansour, MIDOR`;
         if (contacts.length) importedContacts = contacts;
       }
 
-      return { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts };
+      let importedOimForms = null;
+      const oimSheetName = wb.SheetNames.find(n => n.toLowerCase().replace(/[^a-z]/g, '') === 'oimforms');
+      if (oimSheetName) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[oimSheetName], { header: 1, defval: '' });
+        const header = (rows[0] || []).map(v => String(v ?? '').trim());
+        const forms = [];
+        for (let m = 1; m < rows.length; m++) {
+          const cr = rows[m];
+          if (!cr.some(c => String(c || '').trim() !== '')) continue;
+          const obj = {};
+          OIM_FORM_HEADERS.forEach((h, idx) => {
+            const col = header.indexOf(h);
+            obj[h] = col >= 0 ? String(cr[col] ?? '').trim() : String(cr[idx] ?? '').trim();
+          });
+          if (obj.Source_UID || obj.OIM_Number) forms.push(normalizeOimForm(obj, m));
+        }
+        if (forms.length) importedOimForms = forms;
+      }
+
+      let importedChat = null;
+      const chatSheetName = wb.SheetNames.find(n => n.toLowerCase().replace(/[^a-z]/g, '') === 'chathistory');
+      if (chatSheetName) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[chatSheetName], { header: 1, defval: '' });
+        const header = (rows[0] || []).map(v => String(v ?? '').trim());
+        const messages = [];
+        for (let m = 1; m < rows.length; m++) {
+          const cr = rows[m];
+          if (!cr.some(c => String(c || '').trim() !== '')) continue;
+          const obj = {};
+          CHAT_HEADERS.forEach((h, idx) => {
+            const col = header.indexOf(h);
+            obj[h] = col >= 0 ? String(cr[col] ?? '').trim() : String(cr[idx] ?? '').trim();
+          });
+          if (obj.Text) messages.push(normalizeChatEntry(obj, m));
+        }
+        if (messages.length) importedChat = messages.slice(-24);
+      }
+
+      let importedLists = null;
+      const listSheetName = wb.SheetNames.find(n => n.toLowerCase().replace(/[^a-z]/g, '') === 'lists');
+      if (listSheetName) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[listSheetName], { header: 1, defval: '' });
+        const header = (rows[0] || []).map(v => String(v ?? '').trim());
+        const lists = {};
+        LIST_KEYS.forEach(k => {
+          const col = header.indexOf(LIST_HEADERS[LIST_KEYS.indexOf(k)]);
+          const values = [];
+          for (let m = 1; m < rows.length; m++) {
+            const v = String(rows[m][col >= 0 ? col : LIST_KEYS.indexOf(k)] ?? '').trim();
+            if (v) values.push(v);
+          }
+          if (values.length) lists[k] = values;
+        });
+        if (Object.keys(lists).length) importedLists = lists;
+      }
+
+      return { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts, importedOimForms, importedChat, importedLists };
     }
 
     async function linkLocalExcelFile() {
@@ -2286,7 +2444,7 @@ Eng. Khaled Mansour, MIDOR`;
 
         const file = await handle.getFile();
         const buf = await file.arrayBuffer();
-        const { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts } = parseExcelBuffer(buf);
+        const { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts, importedOimForms, importedChat, importedLists } = parseExcelBuffer(buf);
 
         if (!importedTracker.length) {
           showToast(`No data rows found in "${file.name}" (${trkSheetName}).`, 'error');
@@ -2301,6 +2459,9 @@ Eng. Khaled Mansour, MIDOR`;
         if (importedEvents) state.events = importedEvents;
         if (importedInstall) state.installBase = importedInstall;
         if (importedContacts) state.contacts = importedContacts;
+        if (importedOimForms) state.oimForms = importedOimForms;
+        if (importedChat) state.chatHistory = importedChat;
+        if (importedLists) state.lists = { ...state.lists, ...importedLists, status: ALL_STATUSES.slice() };
         normalizeAllDates();
 
         saveDataLocal(false);
@@ -2361,7 +2522,7 @@ Eng. Khaled Mansour, MIDOR`;
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
-          const { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts } = parseExcelBuffer(e.target.result);
+          const { trkSheetName, importedTracker, importedEvents, importedInstall, importedContacts, importedOimForms, importedChat, importedLists } = parseExcelBuffer(e.target.result);
           if (!importedTracker.length) {
             showToast('No valid Tracker rows found in file.', 'error');
             return;
@@ -2370,6 +2531,9 @@ Eng. Khaled Mansour, MIDOR`;
           if (importedEvents) state.events = importedEvents;
           if (importedInstall) state.installBase = importedInstall;
           if (importedContacts) state.contacts = importedContacts;
+          if (importedOimForms) state.oimForms = importedOimForms;
+          if (importedChat) state.chatHistory = importedChat;
+          if (importedLists) state.lists = { ...state.lists, ...importedLists, status: ALL_STATUSES.slice() };
           normalizeAllDates();
           saveDataLocal(true);
           addDiagLog('ok', `Imported ${importedTracker.length} rows from "${file.name}" (${trkSheetName}).`);
@@ -4496,6 +4660,7 @@ Eng. Khaled Mansour, MIDOR`;
         id: existing ? existing.id : '',
         Contact_ID: existing ? existing.Contact_ID : '',
         Created_At: existing ? existing.Created_At : now,
+        rowNum: existing ? existing._rowNum : null,
         Factory: factory || (existing ? existing.Factory : ''),
         Company: company || (existing ? existing.Company : ''),
         Contact_Name: contactName,
@@ -4511,7 +4676,7 @@ Eng. Khaled Mansour, MIDOR`;
 
       if (existing) state.contacts[idx] = contact;
       else state.contacts.push(contact);
-      saveDataLocal(false);
+      saveDataLocal(true);
       if (!opts.silent) showToast(existing ? 'Contact updated in CRM.' : 'Contact saved to CRM.', 'success');
       return true;
     }
@@ -4522,7 +4687,8 @@ Eng. Khaled Mansour, MIDOR`;
       if (!state.oim.uid || !state.oim.form || !Object.keys(state.oim.form).length) ensureOimSelection();
       applyOimContactToForm(contact);
       contact.Last_Used_At = new Date().toISOString();
-      saveDataLocal(false);
+      saveCurrentOimForm();
+      saveDataLocal(true);
       state.activeTab = 'oim';
       renderAll();
       showToast(`Applied ${contact.Contact_Name || 'saved contact'} to this OIM.`, 'success');
@@ -4587,6 +4753,40 @@ Eng. Khaled Mansour, MIDOR`;
       return form;
     }
 
+    function findOimFormForUid(uid) {
+      if (!uid) return null;
+      return state.oimForms.find(f => f.Source_UID === uid || f.Form_ID === uid) || null;
+    }
+
+    function loadOimFormForRow(row) {
+      const form = buildOimForm(row);
+      const saved = findOimFormForUid(row && row._uid);
+      if (saved) {
+        OIM_FIELDS.forEach(f => {
+          if (String(saved[f.key] || '').trim()) form[f.key] = String(saved[f.key]);
+        });
+      }
+      return form;
+    }
+
+    function saveCurrentOimForm() {
+      if (!state.oim.uid || !state.oim.form || !Object.keys(state.oim.form).length) return false;
+      const existing = findOimFormForUid(state.oim.uid);
+      const rec = {};
+      OIM_FORM_HEADERS.forEach(h => { rec[h] = ''; });
+      rec.Form_ID = existing ? existing.Form_ID : state.oim.uid;
+      rec.Source_UID = state.oim.uid;
+      rec.OIM_Number = String(state.oim.form.oimNumber || '').trim();
+      rec.Updated_At = new Date().toISOString();
+      OIM_FIELDS.forEach(f => { rec[f.key] = String(state.oim.form[f.key] ?? ''); });
+      const normalized = normalizeOimForm(rec, existing ? state.oimForms.indexOf(existing) : state.oimForms.length);
+      normalized._rowNum = existing ? existing._rowNum : null;
+      if (existing) state.oimForms[state.oimForms.indexOf(existing)] = normalized;
+      else state.oimForms.push(normalized);
+      saveDataLocal(true);
+      return true;
+    }
+
     function ensureOimSelection() {
       if (state.oim.uid && state.tracker.some(r => r._uid === state.oim.uid)) return;
       if (!state.tracker.length) {
@@ -4595,14 +4795,14 @@ Eng. Khaled Mansour, MIDOR`;
         return;
       }
       state.oim.uid = state.tracker[0]._uid;
-      state.oim.form = buildOimForm(state.tracker[0]);
+      state.oim.form = loadOimFormForRow(state.tracker[0]);
     }
 
     function selectOimRow(uid) {
       const row = state.tracker.find(r => r._uid === uid);
       if (!row) return;
       state.oim.uid = uid;
-      state.oim.form = buildOimForm(row);
+      state.oim.form = loadOimFormForRow(row);
       renderAll();
     }
 
@@ -4610,7 +4810,7 @@ Eng. Khaled Mansour, MIDOR`;
       const row = state.tracker.find(r => r._uid === uid);
       if (!row) return;
       state.oim.uid = uid;
-      state.oim.form = buildOimForm(row);
+      state.oim.form = loadOimFormForRow(row);
       state.activeTab = 'oim';
       renderAll();
       const picker = document.getElementById('oimRowSelect');
@@ -4638,12 +4838,16 @@ Eng. Khaled Mansour, MIDOR`;
       if (!Object.prototype.hasOwnProperty.call(state.oim.form, key)) return;
       state.oim.form[key] = String(value ?? '');
       if (OIM_CONTACT_KEYS.includes(key)) saveOimContactFromForm({ silent: true });
+      saveCurrentOimForm();
     }
 
     function resetOimForm() {
       const row = state.tracker.find(r => r._uid === state.oim.uid);
       if (!row) return;
+      const idx = state.oimForms.findIndex(f => f.Source_UID === state.oim.uid || f.Form_ID === state.oim.uid);
+      if (idx >= 0) state.oimForms.splice(idx, 1);
       state.oim.form = buildOimForm(row);
+      saveDataLocal(true);
       renderAll();
       showToast('OIM form reset to Tracker values.', 'info');
     }
@@ -4657,6 +4861,7 @@ Eng. Khaled Mansour, MIDOR`;
         return;
       }
       row['OIM #'] = next;
+      saveCurrentOimForm();
       saveDataLocal(true);
       renderAll();
       showToast(`OIM # ${next} saved to ${row.Customer}.`, 'success');
@@ -4825,6 +5030,7 @@ Eng. Khaled Mansour, MIDOR`;
 
         const form = state.oim.form;
         saveOimContactFromForm({ silent: true });
+        saveCurrentOimForm();
         sheetXml = setOimCell(sheetXml, 'A3', form.oimNumber ? `(OIM # ${form.oimNumber})` : '(OIM #         )');
         sheetXml = setOimCell(sheetXml, 'A4', form.mc ? `(M&C / ${form.mc})` : '(   M&C      /         )');
         OIM_FIELDS.filter(f => !['oimNumber', 'mc'].includes(f.key)).forEach(f => {
@@ -5006,6 +5212,7 @@ Eng. Khaled Mansour, MIDOR`;
         id: existing ? existing.id : '',
         Contact_ID: existing ? existing.Contact_ID : '',
         Created_At: existing ? existing.Created_At : now,
+        rowNum: existing ? existing._rowNum : null,
         Factory: factory,
         Company: company,
         Contact_Name: contactName,
@@ -5021,7 +5228,7 @@ Eng. Khaled Mansour, MIDOR`;
       if (existing) state.contacts[idx] = contact;
       else state.contacts.push(contact);
       state.crm.editingId = '';
-      saveDataLocal(false);
+      saveDataLocal(true);
       renderAll();
       showToast(existing ? 'Contact updated.' : 'Contact added to CRM.', 'success');
     }
@@ -5048,7 +5255,7 @@ Eng. Khaled Mansour, MIDOR`;
       const label = state.contacts[idx].Contact_Name || state.contacts[idx].Factory || 'contact';
       state.contacts.splice(idx, 1);
       if (state.crm.editingId === id) state.crm.editingId = '';
-      saveDataLocal(false);
+      saveDataLocal(true);
       renderAll();
       showToast(`Deleted ${label} from CRM.`, 'info');
     }
@@ -5508,7 +5715,7 @@ Eng. Khaled Mansour, MIDOR`;
               <button onclick="sendChatCommand('/recall MIDOR & EzzSteel — Summarize all open items, quotes, POs, and next actions for MIDOR and EzzSteel Sokhna.')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold">/recall Key Accounts</button>
               <button onclick="sendChatCommand('/draft — Draft one short internal email to Christen asking for PO numbers and delivery ETAs on AICE (PR 45591) and Airliquid Alex (RFQ 134202).')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold">/draft Christen PO Nudge</button>
             </div>
-            <button onclick="state.chatHistory=[]; saveDataLocal(false); renderAll();" class="text-xs text-slate-400 hover:text-rose-600">Clear Chat</button>
+            <button onclick="state.chatHistory=[]; saveDataLocal(true); renderAll();" class="text-xs text-slate-400 hover:text-rose-600">Clear Chat</button>
           </div>
 
           <!-- Messages -->
@@ -6254,7 +6461,8 @@ Today is ${todayISO()}.`;
     }
 
     async function sendChatCommand(userText) {
-      state.chatHistory.push({ role: 'user', text: userText });
+      state.chatHistory.push(normalizeChatEntry({ role: 'user', text: userText }, state.chatHistory.length));
+      saveDataLocal(true);
       state.chatLoading = true;
       renderAll();
 
@@ -6264,7 +6472,9 @@ Today is ${todayISO()}.`;
         tracker: stripUid(state.tracker, TRACKER_HEADERS),
         events: stripUid(state.events, EVENT_HEADERS),
         installBaseCount: state.installBase.length,
-        installBase: stripUid(state.installBase, INSTALL_HEADERS)
+        installBase: stripUid(state.installBase, INSTALL_HEADERS),
+        contacts: stripUid(state.contacts, CRM_HEADERS),
+        oimForms: stripUid(state.oimForms, OIM_FORM_HEADERS)
       });
 
       const contents = [
@@ -6281,13 +6491,14 @@ Today is ${todayISO()}.`;
           systemInstruction: { parts: [{ text: buildSecondBrainSystemPrompt() }] },
           contents
         });
-        state.chatHistory.push({ role: 'model', text: reply });
-        saveDataLocal(false);
+        state.chatHistory.push(normalizeChatEntry({ role: 'model', text: reply }, state.chatHistory.length));
+        saveDataLocal(true);
       } catch (err) {
-        state.chatHistory.push({
+        state.chatHistory.push(normalizeChatEntry({
           role: 'model',
           text: `**Gemini API Notice:** ${err.message}\n\nIf you opened this file locally from your Documents folder, add your personal Gemini API key in **Sync & AI Settings**.`
-        });
+        }, state.chatHistory.length));
+        saveDataLocal(true);
       } finally {
         state.chatLoading = false;
         renderAll();
