@@ -1100,7 +1100,10 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">I: Follow Up Date</label>
-            <input id="rec_fuDate" type="text" placeholder="DD/MM/YYYY or YYYY-MM-DD" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
+            <div class="relative">
+              <input id="rec_fuDate" type="text" placeholder="DD/MM/YYYY or YYYY-MM-DD" class="w-full pl-3 pr-14 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
+              <button type="button" onclick="setFollowUpToday()" title="Set follow-up date to today" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[10px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200">Today</button>
+            </div>
           </div>
           <div class="sm:col-span-3">
             <label class="block text-xs font-semibold text-slate-700 mb-1">J: Follow Up Comment</label>
@@ -4796,6 +4799,14 @@ Eng. Khaled Mansour, MIDOR`;
       r[field] = String(value ?? '').trim();
       saveDataLocal(true);
       renderAll();
+    }
+
+    function setFollowUpToday() {
+      const el = document.getElementById('rec_fuDate');
+      if (!el) return;
+      el.value = normalizeDateDisplay(todayISO());
+      el.focus();
+      try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {}
     }
 
     function openRecordModal(uid) {
