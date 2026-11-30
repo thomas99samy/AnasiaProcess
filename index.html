@@ -898,14 +898,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/25 text-indigo-300 border border-indigo-400/30 font-semibold">Gemini</span>
           </button>
         </nav>
-
-        <!-- Sidebar Quick Settings Trigger -->
-        <div class="px-3 pt-2">
-          <button onclick="openSettingsModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-100 transition-colors">
-            <span class="flex items-center gap-2"><i data-lucide="settings-2" class="w-4 h-4 text-emerald-400"></i><span>Sync &amp; AI Settings</span></span>
-            <span id="sidebarSyncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          </button>
-        </div>
       </div>
 
       <!-- Sidebar Footer -->
@@ -915,14 +907,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <i data-lucide="external-link" class="w-3 h-3 opacity-80"></i>
         </a>
 
-        <button onclick="downloadStandaloneApp()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-indigo-200 bg-indigo-950/60 hover:bg-indigo-900/60 border border-indigo-800/60 transition-colors">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Save App to Documents (.html)</span>
-        </button>
-
-        <button onclick="requestResetSnapshot()" class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors">
-          <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
-          <span>Reset to Preloaded Snapshot</span>
+        <button onclick="openSettingsModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-100 transition-colors">
+          <span class="flex items-center gap-2"><i data-lucide="settings-2" class="w-4 h-4 text-emerald-400"></i><span>Sync &amp; AI Settings</span></span>
+          <span id="sidebarSyncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
         </button>
 
         <button onclick="toggleMobileSidebar(false)" class="lg:hidden w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors">
@@ -1237,7 +1224,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
           <div class="sm:col-span-2">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Stakeholders</label>
-            <input id="evt_stakeholders" type="text" placeholder="Thomas, Mark, Customer..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
+            <input id="evt_stakeholders" type="text" placeholder="e.g. Project Manager, Customer, Team..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
           </div>
           <div class="sm:col-span-2">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Prep / Outcome Notes</label>
@@ -1505,12 +1492,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     const PRELOADED_INSTALL_BASE = [];
 
     const SAMPLE_LOG_EMAIL = `From: Eng. Khaled Mansour <k.mansour@midor.com.eg>
-To: Thomas Samy <thomas.samy@anasia.com>
+To: [Recipient Name] <[recipient@company.com]>
 Cc: Robert <robert@anasia.com>
 Date: Tue, 24 Nov 2026 10:15 AM
 Subject: URGENT: PR2026210921 PO Approval & Unit 12 Jamesbury / ND9000 Inspection
 
-Dear Thomas,
+Dear [Recipient Name],
 
 Procurement finalized approval for quotation Q0557200AC (PR2026210921) and will release the PO on Thursday 26/11/2026.
 
@@ -2187,13 +2174,13 @@ Eng. Khaled Mansour, MIDOR`;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'Thomas_Second_Brain_Assistant.html';
+        a.download = 'Anasia_Process_Assistant.html';
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
         addDiagLog('ok', 'Downloaded standalone HTML app for Documents folder.');
-        showToast('Downloaded Thomas_Second_Brain_Assistant.html — save it to Documents & open in Chrome/Edge!', 'success');
+        showToast('Downloaded Anasia_Process_Assistant.html — save it to Documents & open in Chrome/Edge!', 'success');
       } catch (err) {
         showToast('Download failed: ' + err.message, 'error');
       }
@@ -2390,7 +2377,7 @@ Eng. Khaled Mansour, MIDOR`;
             kind: 'date',
             uid: r._uid,
             customer: r.Customer,
-            text: `${r.Customer} (Row ${rowNum}): Flipped US date — ${dateBug.summary}`,
+            text: `${r.Customer} (row ${rowNum}): date looks reversed — ${dateBug.summary}`,
             fix: dateBug.fix
           });
         }
@@ -2399,7 +2386,7 @@ Eng. Khaled Mansour, MIDOR`;
             kind: 'subject',
             uid: r._uid,
             customer: r.Customer,
-            text: `${r.Customer} (Row ${rowNum}): Missing Subject (Col C)`
+            text: `${r.Customer} (row ${rowNum}): subject hasn't been filled in yet`
           });
         }
         if (isActiveStatus(r.Status) && (!r['Follow Up'] || !r['Follow Up'].trim())) {
@@ -2407,7 +2394,7 @@ Eng. Khaled Mansour, MIDOR`;
             kind: 'owner',
             uid: r._uid,
             customer: r.Customer,
-            text: `${r.Customer} (${r.Status}, Row ${rowNum}): Unassigned Follow Up owner`
+            text: `${r.Customer} (${r.Status}, row ${rowNum}): no follow-up owner assigned yet`
           });
         }
       });
@@ -2441,15 +2428,6 @@ Eng. Khaled Mansour, MIDOR`;
       saveDataLocal(true);
       renderAll();
       showToast(`Auto-fixed flipped dates across ${count} rows (standardized to DD/MM/YYYY).`, 'success');
-    }
-
-    function quickAssignOwner(uid, owner) {
-      const r = state.tracker.find(x => x._uid === uid);
-      if (!r) return;
-      r['Follow Up'] = owner;
-      saveDataLocal(true);
-      renderAll();
-      showToast(`Assigned ${r.Customer} to ${owner}.`, 'success');
     }
 
     // =========================================================================
@@ -2583,7 +2561,7 @@ Eng. Khaled Mansour, MIDOR`;
     // 7. HEADER SYNC BAR, NAVIGATION & RENDER DISPATCH
     // =========================================================================
     const TAB_HEADERS = {
-      command: ['Command Center', 'Live commission protection, hygiene diagnostics, and Thomas\'s daily priorities'],
+      command: ['Command Center', 'Live commission protection, a quick data checkup, and active priorities for the team'],
       pipeline: ['Pipeline Tracker', 'Full 15-column Tracker (Cols A–O) synced to Commition Google Sheet & Local Excel'],
       install: ['Install Base Tracker', 'Dashboard, filters and component history for installed valves, actuators, positioners and other components'],
       commission: ['Commission Gate & Summary', 'Track PO#, Invoice Paid, and OIM Completed across jobs + live Summary breakdowns'],
@@ -2734,9 +2712,11 @@ Eng. Khaled Mansour, MIDOR`;
       const commGaps = state.tracker
         .filter(isCommissionGap)
         .sort((a, b) => (a.Status === 'Closed' ? -1 : 1) - (b.Status === 'Closed' ? -1 : 1));
-      const thomasOpen = state.tracker.filter(r => r['Follow Up'] === 'Thomas' && isActiveStatus(r.Status));
-      const thomasSpares = thomasOpen.filter(r => r.Type === 'Spares');
-      const thomasService = thomasOpen.filter(r => r.Type !== 'Spares');
+      const openPoints = activeJobs.filter(r => (r['Follow Up'] || '').trim() || (r['Follow Up Date'] || '').trim());
+      const openSpares = openPoints.filter(r => r.Type === 'Spares');
+      const openService = openPoints.filter(r => r.Type !== 'Spares');
+      const activeSpares = activeJobs.filter(r => r.Type === 'Spares');
+      const activeService = activeJobs.filter(r => r.Type !== 'Spares');
       const attentionEvents = state.events.filter(e => ['Upcoming', 'Rescheduled', 'Overdue'].includes(effectiveEventStatus(e)));
       const hygiene = scanHygieneIssues();
       const dateBugCount = hygiene.filter(h => h.kind === 'date').length;
@@ -2781,16 +2761,16 @@ Eng. Khaled Mansour, MIDOR`;
             <p class="text-[11px] text-slate-500 mt-1">Closed gaps / In-Prog no PO</p>
           </div>
 
-          <div onclick="jumpToFilteredPipeline('thomas')" class="cursor-pointer bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs hover:border-indigo-400 transition-all">
+          <div onclick="jumpToFilteredPipeline('all')" class="cursor-pointer bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs hover:border-indigo-400 transition-all">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-500">Thomas's Open Items</span>
-              <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="user-check" class="w-4 h-4"></i></span>
+              <span class="text-xs font-semibold text-slate-500">Open Points</span>
+              <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="clipboard-list" class="w-4 h-4"></i></span>
             </div>
             <div class="mt-2 flex items-baseline gap-2">
-              <span class="text-2xl font-extrabold text-indigo-600">${thomasOpen.length}</span>
-              <span class="text-xs text-slate-500">${thomasSpares.length} Spares • ${thomasService.length} Svc</span>
+              <span class="text-2xl font-extrabold text-indigo-600">${openPoints.length}</span>
+              <span class="text-xs text-slate-500">${openSpares.length} Spares • ${openService.length} Svc</span>
             </div>
-            <p class="text-[11px] text-slate-500 mt-1">Directly assigned to you</p>
+            <p class="text-[11px] text-slate-500 mt-1">With an owner or next follow-up date</p>
           </div>
 
           <div onclick="switchTab('events')" class="cursor-pointer bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs hover:border-emerald-400 transition-all">
@@ -2852,20 +2832,20 @@ Eng. Khaled Mansour, MIDOR`;
             </div>
           </div>
 
-          <!-- Spreadsheet Hygiene Scanner -->
+          <!-- Quick data checkup -->
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col">
             <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <i data-lucide="wrench" class="w-4 h-4 text-amber-500"></i>
-                  Spreadsheet Hygiene Scanner (${hygiene.length})
+                  Quick Sheet Checkup (${hygiene.length})
                 </h3>
-                <p class="text-xs text-slate-500 mt-0.5">Flipped US dates, blank Subject, unassigned active rows</p>
+                <p class="text-xs text-slate-500 mt-0.5">A few details need a second look before this data is ready to share.</p>
               </div>
               ${dateBugCount > 0 ? `
                 <button onclick="fixAllFlippedDates()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-bold shadow-2xs transition-colors">
                   <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
-                  Fix Flipped Dates (${dateBugCount})
+                  Fix date formats (${dateBugCount})
                 </button>
               ` : ''}
             </div>
@@ -2873,26 +2853,23 @@ Eng. Khaled Mansour, MIDOR`;
               ${!hygiene.length ? `
                 <div class="py-10 text-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
                   <i data-lucide="sparkles" class="w-6 h-6 mx-auto mb-1.5"></i>
-                  <p class="text-sm font-bold">Spreadsheet Hygiene 100% Clean</p>
+                  <p class="text-sm font-bold">All clear — nothing needs fixing right now.</p>
                 </div>
               ` : hygiene.map(h => `
                 <div class="p-3 rounded-xl border border-amber-200/80 bg-amber-50/40 flex items-start justify-between gap-2.5">
                   <div class="min-w-0">
                     <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${h.kind === 'date' ? 'bg-rose-100 text-rose-700' : h.kind === 'subject' ? 'bg-amber-200 text-amber-900' : 'bg-indigo-100 text-indigo-700'}">
-                      ${h.kind === 'date' ? 'Date Bug' : h.kind === 'subject' ? 'Blank Subject' : 'Unassigned'}
+                      ${h.kind === 'date' ? 'Date format' : h.kind === 'subject' ? 'Missing subject' : 'No owner yet'}
                     </span>
                     <p class="text-xs font-medium text-slate-800 mt-1 leading-snug">${esc(h.text)}</p>
                   </div>
                   <div class="shrink-0">
                     ${h.kind === 'date' ? `
-                      <button onclick="fixSingleRowDates('${h.uid}')" class="px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-[11px] font-semibold">Fix Date</button>
+                      <button onclick="fixSingleRowDates('${h.uid}')" class="px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-[11px] font-semibold">Fix date</button>
                     ` : h.kind === 'owner' ? `
-                      <div class="flex gap-1">
-                        <button onclick="quickAssignOwner('${h.uid}', 'Thomas')" class="px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">→ Thomas</button>
-                        <button onclick="openRecordModal('${h.uid}')" class="px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-semibold">Edit</button>
-                      </div>
+                      <button onclick="openRecordModal('${h.uid}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">Assign owner</button>
                     ` : `
-                      <button onclick="openRecordModal('${h.uid}')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold">Add Subject</button>
+                      <button onclick="openRecordModal('${h.uid}')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold">Add subject</button>
                     `}
                   </div>
                 </div>
@@ -2901,38 +2878,37 @@ Eng. Khaled Mansour, MIDOR`;
           </div>
         </section>
 
-        <!-- Row 3: Thomas's Priority Action Cards (Spares vs Service) + Upcoming Events -->
+        <!-- Row 3: Priority Action Cards (Spares vs Service) + Upcoming Events -->
         <section class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-          <!-- Thomas's Spares & Service Priorities -->
+          <!-- Spares & Service Priorities for the whole team -->
           <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <i data-lucide="target" class="w-4 h-4 text-indigo-600"></i>
-                  Thomas's Active Priorities (${thomasOpen.length})
+                  Active Priorities (${activeJobs.length})
                 </h3>
-                <p class="text-xs text-slate-500">Split by Service Sales (Spares) and Field Service Jobs</p>
               </div>
-              <button onclick="jumpToFilteredPipeline('thomas')" class="text-xs font-semibold text-indigo-600 hover:underline">View in Tracker →</button>
+              <button onclick="jumpToFilteredPipeline('all')" class="text-xs font-semibold text-indigo-600 hover:underline">View in Tracker →</button>
             </div>
 
             <!-- Spares Group -->
             <div>
               <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-2.5 flex items-center gap-1.5">
-                <i data-lucide="package" class="w-3.5 h-3.5"></i> Spares Opportunities (${thomasSpares.length})
+                <i data-lucide="package" class="w-3.5 h-3.5"></i> Spares Opportunities (${activeSpares.length})
               </h4>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                ${thomasSpares.map(renderPriorityCard).join('') || '<p class="text-xs text-slate-400">No open Spares items assigned to Thomas.</p>'}
+                ${activeSpares.map(renderPriorityCard).join('') || '<p class="text-xs text-slate-400">No open Spares items right now.</p>'}
               </div>
             </div>
 
             <!-- Service Group -->
             <div>
               <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2.5 flex items-center gap-1.5">
-                <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Field Service Jobs (${thomasService.length})
+                <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Field Service Jobs (${activeService.length})
               </h4>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                ${thomasService.map(renderPriorityCard).join('') || '<p class="text-xs text-slate-400">No open Service jobs assigned to Thomas.</p>'}
+                ${activeService.map(renderPriorityCard).join('') || '<p class="text-xs text-slate-400">No open Service jobs right now.</p>'}
               </div>
             </div>
           </div>
@@ -2974,9 +2950,10 @@ Eng. Khaled Mansour, MIDOR`;
               <span class="text-sm font-bold text-slate-900 leading-tight">${esc(r.Customer)}</span>
               <span class="text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${statusBadgeClass(r.Status)}">${esc(r.Status)}</span>
             </div>
-            <p class="text-xs font-medium text-slate-700 line-clamp-2" title="${esc(r.Subject)}">${r.Subject ? esc(r.Subject) : '<span class="text-rose-600 italic">Missing Subject (Col C)</span>'}</p>
+            <p class="text-xs font-medium text-slate-700 line-clamp-2" title="${esc(r.Subject)}">${r.Subject ? esc(r.Subject) : '<span class="text-rose-600 italic">Subject not filled in yet</span>'}</p>
             <div class="flex flex-wrap gap-1.5 text-[10px]">
               <span class="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-semibold">Acct: ${esc(r.Account)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">Owner: ${esc(r['Follow Up'] || 'Unassigned')}</span>
               ${r['RFQ/PR'] ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-slate-600">PR: ${esc(r['RFQ/PR'])}</span>` : ''}
               ${r.Opportunity ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 font-mono text-indigo-700">${esc(r.Opportunity)}</span>` : ''}
             </div>
@@ -3007,7 +2984,7 @@ Eng. Khaled Mansour, MIDOR`;
           if (!hay.includes(q)) return false;
         }
         const chip = state.filters.chip;
-        if (chip === 'thomas' && r['Follow Up'] !== 'Thomas') return false;
+        if (chip === 'assigned' && !(r['Follow Up'] || '').trim()) return false;
         if (chip === 'flagged' && r.Status !== 'Flag') return false;
         if (chip === 'commission' && !isCommissionGap(r)) return false;
         if (chip === 'unassigned' && (!isActiveStatus(r.Status) || (r['Follow Up'] && r['Follow Up'].trim() !== ''))) return false;
@@ -3049,7 +3026,7 @@ Eng. Khaled Mansour, MIDOR`;
       const rows = getFilteredTracker();
       const chips = [
         ['all', 'All', state.tracker.length],
-        ['thomas', 'Thomas Only', state.tracker.filter(r => r['Follow Up'] === 'Thomas').length],
+        ['assigned', 'Assigned', state.tracker.filter(r => (r['Follow Up'] || '').trim()).length],
         ['flagged', 'Flagged', state.tracker.filter(r => r.Status === 'Flag').length],
         ['commission', 'Commission Gaps', state.tracker.filter(isCommissionGap).length],
         ['unassigned', 'Unassigned', state.tracker.filter(r => isActiveStatus(r.Status) && !r['Follow Up']).length],
@@ -3152,7 +3129,7 @@ Eng. Khaled Mansour, MIDOR`;
                           ${r.Opportunity ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">${esc(r.Opportunity)}</span>` : ''}
                         </div>
                         <div class="text-slate-700 font-medium truncate mt-0.5" title="${esc(r.Subject)}">
-                          ${r.Subject ? esc(r.Subject) : '<span class="text-rose-600 italic">Missing Subject (Col C)</span>'}
+                          ${r.Subject ? esc(r.Subject) : '<span class="text-rose-600 italic">Subject not filled in yet</span>'}
                         </div>
                         ${r['Follow Up Comment'] ? `<div class="text-[11px] text-slate-500 truncate mt-0.5" title="${esc(r['Follow Up Comment'])}">↳ ${esc(r['Follow Up Comment'])}</div>` : ''}
                       </td>
@@ -4041,7 +4018,7 @@ Eng. Khaled Mansour, MIDOR`;
         Event_Type: 'Service_Window',
         Title: `Planned shutdown: ${u.Object_Tag || u.Object_Description || u.Install_ID} — ${u.Customer}`,
         Linked_Ref: u.Install_ID,
-        Stakeholders: 'Thomas',
+        Stakeholders: u.Customer || '',
         Prep_or_Outcome: `Suggested from Install Base (${u.Install_ID}). Confirm scope, access and spare-parts readiness with ${u.Customer}.`,
         Status: 'Upcoming'
       };
@@ -4470,7 +4447,7 @@ Eng. Khaled Mansour, MIDOR`;
                   <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs bg-white p-3.5 rounded-xl border border-slate-200">
                     <div><span class="text-slate-400 block text-[10px]">Customer</span><strong class="text-slate-900">${esc(trackerRow.Customer)}</strong></div>
                     <div><span class="text-slate-400 block text-[10px]">Type / Status</span><strong>${esc(trackerRow.Type)} • ${esc(trackerRow.Status)}</strong></div>
-                    <div><span class="text-slate-400 block text-[10px]">Follow Up / Account</span><strong>${esc(trackerRow['Follow Up'] || 'Thomas')} / ${esc(trackerRow.Account)}</strong></div>
+                    <div><span class="text-slate-400 block text-[10px]">Follow Up / Account</span><strong>${esc(trackerRow['Follow Up'] || 'Unassigned')} / ${esc(trackerRow.Account)}</strong></div>
                     <div class="col-span-2 sm:col-span-3"><span class="text-slate-400 block text-[10px]">Subject</span><span class="font-medium text-slate-800">${esc(trackerRow.Subject)}</span></div>
                     <div><span class="text-slate-400 block text-[10px]">RFQ/PR / Opp</span><span class="font-mono">${esc(trackerRow['RFQ/PR'] || '—')} / ${esc(trackerRow.Opportunity || '—')}</span></div>
                     <div><span class="text-slate-400 block text-[10px]">F/U Date</span><span class="font-mono">${esc(trackerRow['Follow Up Date'] || '—')}</span></div>
@@ -4548,7 +4525,7 @@ Eng. Khaled Mansour, MIDOR`;
             ${!state.chatHistory.length ? `
               <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 space-y-3 max-w-md mx-auto">
                 <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="bot" class="w-6 h-6"></i></div>
-                <h4 class="text-sm font-bold text-slate-800">Thomas's Live Second Brain</h4>
+                <h4 class="text-sm font-bold text-slate-800">Live Second Brain</h4>
                 <p class="text-xs text-slate-500 leading-relaxed">Grounded automatically in <strong>${state.tracker.length}</strong> Tracker opportunities, <strong>${state.events.length}</strong> Event Memory items and <strong>${state.installBase.length}</strong> installed components. Click a command above or ask about customers, POs, OIM gates, shutdowns or follow-ups.</p>
               </div>
             ` : state.chatHistory.map(m => `
@@ -4806,7 +4783,7 @@ Eng. Khaled Mansour, MIDOR`;
       fillSelect('rec_type', state.lists.type, r ? r.Type : 'Spares');
       fillSelect('rec_account', state.lists.account, r ? r.Account : 'Mark');
       fillSelect('rec_status', state.lists.status, r ? r.Status : 'Review');
-      fillSelect('rec_followUp', state.lists.followUp, r ? r['Follow Up'] : 'Thomas');
+      fillSelect('rec_followUp', state.lists.followUp, r ? r['Follow Up'] : '');
       fillSelect('rec_invStatus', state.lists.invoiceStatus, r ? r['Invoice Status'] : '', '(Blank)');
       fillSelect('rec_oimStatus', state.lists.oimStatus, r ? r['OIM Status'] : '', '(Blank)');
 
@@ -4896,7 +4873,7 @@ Eng. Khaled Mansour, MIDOR`;
       document.getElementById('evt_date').value = p.Event_Date || todayISO();
       document.getElementById('evt_time').value = p.Event_Time || '10:00 EET';
       document.getElementById('evt_linked').value = p.Linked_Ref || '';
-      document.getElementById('evt_stakeholders').value = p.Stakeholders || 'Thomas';
+      document.getElementById('evt_stakeholders').value = p.Stakeholders || '';
       document.getElementById('evt_notes').value = p.Prep_or_Outcome || '';
       fillSelect('evt_type', state.lists.eventTypes, p.Event_Type || 'Follow_Up_Call');
       fillSelect('evt_status', state.lists.eventStatuses, p.Status || 'Upcoming');
@@ -5039,8 +5016,8 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
     function buildSecondBrainSystemPrompt() {
-      return `You are Thomas's Corporate Operations & Commission Assistant ("Second Brain") in Process Automation (Valmet, Neles, Jamesbury, EBRO, MAPAG valves, actuators, positioners).
-Thomas works dual roles: Service Sales Engineer (Spares) and Service Engineer (Field/Warehouse Service Jobs).
+      return `You are the Corporate Operations & Commission Assistant ("Second Brain") in Process Automation (Valmet, Neles, Jamesbury, EBRO, MAPAG valves, actuators, positioners).
+The team works across two roles: Service Sales Engineer (Spares) and Service Engineer (Field/Warehouse Service Jobs).
 Team: Account Owners (Mark, Robert, Bassem, Mina), Co-Engineer (Antonious), Quoting (Marco), Order Processing (Christen).
 
 Strict Rules:
@@ -5266,7 +5243,7 @@ Today is ${todayISO()}.`;
       const r = state.tracker.find(x => x._uid === state.activeDraftUid);
       if (!r) return;
       const audience = document.getElementById('aiDraftAudience').value;
-      const promptText = `Draft a concise, professional Outlook email (include Subject line) for Thomas Samy (Service Sales & Field Service Engineer).\nAudience: ${audience}\nOpportunity Record:\n${JSON.stringify(stripUid([r], TRACKER_HEADERS)[0], null, 2)}\nRules: Do not invent pricing, PO numbers, tag numbers, or dates. Use [INSERT ...] placeholders for unknown details.`;
+      const promptText = `Draft a concise, professional Outlook email (include Subject line) for the Process Automation team (Service Sales & Field Service Engineering).\nAudience: ${audience}\nOpportunity Record:\n${JSON.stringify(stripUid([r], TRACKER_HEADERS)[0], null, 2)}\nRules: Do not invent pricing, PO numbers, tag numbers, or dates. Use [INSERT ...] placeholders for unknown details.`;
       state.lastDraftPrompt = promptText;
 
       document.getElementById('aiDraftLoading').classList.remove('hidden');
