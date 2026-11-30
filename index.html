@@ -2682,6 +2682,29 @@ Eng. Khaled Mansour, MIDOR`;
       }
     }
 
+    function renderAllPreserveFocus() {
+      const active = document.activeElement;
+      const main = document.getElementById('mainContent');
+      const focusId = active && active.id ? active.id : '';
+      const hasFocus = focusId && main && main.contains(active);
+      let selStart = null;
+      let selEnd = null;
+      if (hasFocus && typeof active.selectionStart === 'number') {
+        selStart = active.selectionStart;
+        selEnd = active.selectionEnd;
+      }
+
+      renderAll();
+
+      if (!hasFocus) return;
+      const next = document.getElementById(focusId);
+      if (!next || !main.contains(next)) return;
+      try { next.focus({ preventScroll: true }); } catch (_) { next.focus(); }
+      if (selStart !== null && typeof next.setSelectionRange === 'function') {
+        try { next.setSelectionRange(selStart, selEnd); } catch (_) {}
+      }
+    }
+
     // =========================================================================
     // 8. TAB 1: COMMAND CENTER
     // =========================================================================
@@ -3041,7 +3064,7 @@ Eng. Khaled Mansour, MIDOR`;
             <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
               <div class="relative flex-1">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value; renderAll();" placeholder="Search Customer, Subject, RFQ/PR, Opportunity, PO#, Comment..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+                <input id="pipelineSearch" type="text" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value; renderAllPreserveFocus();" placeholder="Search Customer, Subject, RFQ/PR, Opportunity, PO#, Comment..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <select onchange="state.filters.status=this.value; renderAll();" class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white outline-none">
@@ -3371,7 +3394,7 @@ Eng. Khaled Mansour, MIDOR`;
           <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
             <div class="relative flex-1">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-              <input type="text" value="${esc(f.search)}" oninput="state.installFilter.search=this.value; renderAll();" placeholder="Search tag, component, type code, serial, link..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 outline-none" />
+              <input id="installSearch" type="text" value="${esc(f.search)}" oninput="state.installFilter.search=this.value; renderAllPreserveFocus();" placeholder="Search tag, component, type code, serial, link..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 outline-none" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <select onchange="state.installFilter.customer=this.value; renderAll();" class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white outline-none">
@@ -3774,7 +3797,7 @@ Eng. Khaled Mansour, MIDOR`;
             <div class="p-3 border-b border-slate-200 flex flex-wrap items-end gap-2 bg-slate-50/70">
               <div>
                 <label class="block text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1">Search</label>
-                <input value="${esc(f.search || '')}" onchange="ibSetFilter({search:this.value})" placeholder="ID, tag, type code, note..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs w-56">
+                <input id="ibTableSearch" value="${esc(f.search || '')}" oninput="state.installFilter.search=this.value; state.installPage=1; renderAllPreserveFocus();" placeholder="ID, tag, type code, note..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs w-56">
               </div>
               <div>
                 <label class="block text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1">Customer</label>
