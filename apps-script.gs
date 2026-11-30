@@ -17,8 +17,8 @@ const CONFIG = {
 const TRACKER_HEADERS = [
   "RFQ/PR", "Opportunity", "Subject", "Customer", "Type",
   "Date Acquired", "Status", "Follow Up", "Follow Up Date",
-  "Follow Up Comment", "Account", "PO / Invoice No.",
-  "Invoice Status", "OIM Status", "OIM Date"
+  "Follow Up Comment", "Account", "PO #",
+  "Invoice #", "OIM #", "OIM Date"
 ];
 
 const EVENT_HEADERS = [
@@ -128,7 +128,7 @@ function doPost(e) {
 }
 
 /**
- * Daily 08:00 AM Digest: Commission Gate alerts + Flagged/Overdue rows + Next 7 Days Events.
+ * Daily 08:00 AM Digest: Commission Gate alerts + due/overdue follow-ups + next 7 days events.
  */
 function sendDailyFollowUpDigest() {
   if (!CONFIG.RECIPIENT_EMAIL || CONFIG.RECIPIENT_EMAIL === "your.email@company.com") return;
@@ -149,20 +149,29 @@ function sendDailyFollowUpDigest() {
     const customer = r["Customer"] || "(No Customer)";
     const subject = r["Subject"] || "(Missing Subject)";
     const owner = r["Follow Up"] || "UNASSIGNED";
-    const po = (r["PO / Invoice No."] || "").trim();
-    const invSt = (r["Invoice Status"] || "").trim();
-    const oimSt = (r["OIM Status"] || "").trim();
+    const po = (r["PO #"] || "").trim();
+    const invoiceNo = (r["Invoice #"] || "").trim();
+    const oimNo = (r["OIM #"] || "").trim();
+    const oimDate = (r["OIM Date"] || "").trim();
 
-    if (status === "Closed" && (!po || invSt !== "Paid" || oimSt !== "Completed")) {
-      commissionAlerts.push(`[CLOSED GAP] ${customer} | ${subject} | PO: ${po || "MISSING"} | Inv: ${invSt || "BLANK"} | OIM: ${oimSt || "BLANK"}`);
-    } else if (status === "In Progress" && !po) {
+    if (status === "Closed" && (!po || !invoiceNo || !oimNo || !oimDate)) {
+      const gaps = [];
+      if (!po) gaps.push("PO # MISSING");
+      if (!invoiceNo) gaps.push("Invoice # MISSING");
+      if (!oimNo) gaps.push("OIM # NOT ADDED YET");
+      if (!oimDate) gaps.push("OIM Date MISSING");
+      commissionAlerts.push(`[CLOSED GAP] ${customer} | ${subject} | ${gaps.join(" | ")}`);
+    } else if (
+      (status === "With Vendor" || status === "PO Received - Logistics" || status === "Service In Progress") &&
+      !po
+    ) {
       commissionAlerts.push(`[MISSING PO] ${customer} | ${subject} (Owner: ${owner})`);
     }
 
-    if (status === "Closed" || status === "Cancelled" || status === "Out of Scope") return;
+    if (status === "Closed" || status === "Lost / Cancelled" || status === "Out of Scope" || status === "On Hold") return;
 
     const fuDate = parseFlexibleDate_(r["Follow Up Date"]);
-    if (status === "Flag" || (fuDate && fuDate <= today)) {
+    if (fuDate && fuDate <= today) {
       urgentItems.push(`[${status.toUpperCase()}] ${customer} (${r["Type"]}) | Owner: ${owner} | Due: ${r["Follow Up Date"] || "NONE"} | ${r["Follow Up Comment"]}`);
     }
   });
@@ -182,7 +191,7 @@ function sendDailyFollowUpDigest() {
     "=== 1. COMMISSION GATE ALERTS ===",
     commissionAlerts.length ? commissionAlerts.join("\n") : "None",
     "",
-    "=== 2. FLAGGED & DUE/OVERDUE FOLLOW-UPS ===",
+    "=== 2. DUE/OVERDUE FOLLOW-UPS ===",
     urgentItems.length ? urgentItems.join("\n") : "None",
     "",
     "=== 3. UPCOMING EVENTS (NEXT 7 DAYS) ===",
@@ -198,7 +207,7 @@ function sendDailyFollowUpDigest() {
 
 function isAuthorized_(token) {
   const expected = String(CONFIG.API_SECRET || "").trim();
-  if (!expected) return true; // no secret configured -> open (local testing only)
+  if (!expected) return false; // fail closed: an unconfigured endpoint must never be open
   return String(token || "").trim() === expected;
 }
 
@@ -255,25 +264,27 @@ function writeTablePreserveFormatting_(sheet, headers, records) {
 
 function readLists_(sheet) {
   const fallback = {
-    status: ["Review", "Proposal", "Waiting", "In Progress", "Closed", "Cancelled", "Flag", "Out of Scope"],
-    type: ["Spares", "Service", "Sales"],
-    invoiceStatus: ["Not Invoiced", "Invoiced", "Paid"],
-    oimStatus: ["Not Started", "In Progress", "Completed"]
+    status: [
+      "RFQ Received", "Technical Quote Prep", "Awaiting Technical Approval",
+      "Priced Quote Prep", "Awaiting PO", "PO Received - Logistics", "With Vendor",
+      "Service Request", "Service Quote Sent", "Awaiting Site Access",
+      "Service Scheduled", "Service In Progress", "Service Report Sent", "Awaiting Completion",
+      "Closed", "Lost / Cancelled", "Out of Scope", "On Hold"
+    ],
+    type: ["Spares", "Service", "Sales"]
   };
   if (!sheet) return fallback;
 
   const lastRow = sheet.getLastRow();
-  const col = (c, rEnd) => {
-    const rows = Math.min(rEnd, lastRow) - 1;
+  const col = (c) => {
+    const rows = Math.min(lastRow, 200) - 1;
     if (rows <= 0) return [];
     return sheet.getRange(2, c, rows, 1).getDisplayValues().map(r => r[0].trim()).filter(Boolean);
   };
 
   return {
-    status: col(1, 9).length ? col(1, 9) : fallback.status,
-    type: col(4, 4).length ? col(4, 4) : fallback.type,
-    invoiceStatus: col(6, 4).length ? col(6, 4) : fallback.invoiceStatus,
-    oimStatus: col(8, 4).length ? col(8, 4) : fallback.oimStatus
+    status: col(1).length ? col(1) : fallback.status,
+    type: col(4).length ? col(4) : fallback.type
   };
 }
 

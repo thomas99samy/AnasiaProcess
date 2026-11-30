@@ -837,6 +837,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
   <!-- SheetJS 0.20.3 for .xlsx Read/Write with Live Excel Formulas -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- JSZip preserves the supplied OIM template's exact layout while filling cells -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
@@ -886,6 +888,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <button onclick="switchTab('commission')" data-nav="commission" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
             <span class="flex items-center gap-2.5"><i data-lucide="badge-dollar-sign" class="w-4 h-4"></i><span>Commission Gate</span></span>
             <span id="navCommCount" class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-semibold">0</span>
+          </button>
+
+          <button onclick="switchTab('oim')" data-nav="oim" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+            <span class="flex items-center gap-2.5"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span>OIM Preparation</span></span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold">Excel</span>
           </button>
 
           <button onclick="switchTab('events')" data-nav="events" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
@@ -1116,16 +1123,21 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Commission Collection Gate (Cols L–O)
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">L: PO / Invoice No.</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">L: PO #</label>
             <input id="rec_po" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">M: Invoice Status</label>
-            <select id="rec_invStatus" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">M: Invoice #</label>
+            <input id="rec_invoiceNo" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">N: OIM Status</label>
-            <select id="rec_oimStatus" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">N: OIM #</label>
+            <div class="flex gap-1.5">
+              <input id="rec_oimNo" type="text" placeholder="Added after preparation" class="min-w-0 flex-1 px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono">
+              <button type="button" onclick="openOimPreparationFromModal()" title="Prepare the OIM document" class="inline-flex items-center gap-1 px-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 text-[11px] font-semibold shrink-0">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Prepare OIM
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">O: OIM Date</label>
@@ -1155,16 +1167,21 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <input type="hidden" id="comm_id">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">PO / Invoice No. (Col L)</label>
-            <input id="comm_po" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="e.g., PO2024241298">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">PO # (Col L)</label>
+            <input id="comm_po" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Enter PO number">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Invoice Status (Col M)</label>
-            <select id="comm_inv" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Invoice # (Col M)</label>
+            <input id="comm_invoiceNo" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Enter invoice number">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">OIM Status (Col N)</label>
-            <select id="comm_oim" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OIM # (Col N)</label>
+            <div class="flex gap-1.5">
+              <input id="comm_oimNo" type="text" placeholder="Added after preparation" class="min-w-0 flex-1 px-3 py-2 text-sm rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-emerald-500 outline-none">
+              <button type="button" onclick="openOimPreparationFromCommissionModal()" title="Prepare the OIM document" class="inline-flex items-center gap-1 px-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 text-[11px] font-semibold shrink-0">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Prepare OIM
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">OIM Date (Col O)</label>
@@ -1176,8 +1193,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-          <span class="text-xs text-slate-600">Commission verified &amp; paid?</span>
-          <button type="button" onclick="quickFillCommissionPaid()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-800 hover:bg-emerald-200">Mark Paid + OIM Completed</button>
+          <span class="text-xs text-slate-600">Document numbers are entered by the team; no gate is auto-completed.</span>
+          <button type="button" onclick="quickMarkClosed()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-800 hover:bg-emerald-200">Mark Closed</button>
         </div>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="closeModal('commissionModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">Cancel</button>
@@ -1422,11 +1439,66 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     const STORAGE_CFG_KEY = 'thomas_sb_cfg_v3';
     const PREVIEW_MODE = false;
 
+    // OIM document template supplied by the user. Kept embedded so the download
+    // keeps the original Excel formatting, borders, formulas and signature block.
+    const OIM_TEMPLATE_BASE64 = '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';
+
+    // Tracker columns L–N now carry document numbers, not status labels.
     const TRACKER_HEADERS = [
       'RFQ/PR', 'Opportunity', 'Subject', 'Customer', 'Type',
       'Date Acquired', 'Status', 'Follow Up', 'Follow Up Date',
-      'Follow Up Comment', 'Account', 'PO / Invoice No.',
-      'Invoice Status', 'OIM Status', 'OIM Date'
+      'Follow Up Comment', 'Account', 'PO #',
+      'Invoice #', 'OIM #', 'OIM Date'
+    ];
+
+    // Each OIM form field maps to one cell in the supplied Excel template.
+    // Numeric fields are written as numbers so the template's H27/H28/D32
+    // formulas keep calculating correctly.
+    const OIM_FIELDS = [
+      { key: 'oimNumber', label: 'OIM #', cell: 'A3', type: 'text', section: 'header', placeholder: 'Leave blank if not issued yet' },
+      { key: 'mc', label: 'M&C', cell: 'A4', type: 'text', section: 'header', placeholder: '' },
+      { key: 'date', label: 'Date', cell: 'B6', type: 'text', section: 'header', placeholder: 'DD/MM/YYYY' },
+      { key: 'offerRef', label: 'Offer Ref.', cell: 'H6', type: 'text', section: 'header', placeholder: 'Quotation / opportunity reference' },
+      { key: 'supplier', label: 'Supplier', cell: 'B7', type: 'text', section: 'header', placeholder: '' },
+      { key: 'principalHeader', label: 'Principal', cell: 'H7', type: 'text', section: 'header', placeholder: '' },
+      { key: 'to', label: 'To', cell: 'B8', type: 'text', section: 'header', placeholder: '' },
+      { key: 'salesEngineer', label: 'Sales Engineer', cell: 'B9', type: 'text', section: 'header', placeholder: '' },
+
+      { key: 'company', label: 'Company', cell: 'B12', type: 'text', section: 'customer', placeholder: '' },
+      { key: 'contactName', label: 'Contact Name', cell: 'B13', type: 'text', section: 'customer', placeholder: '' },
+      { key: 'address', label: 'Address', cell: 'B14', type: 'text', section: 'customer', placeholder: '' },
+      { key: 'tel', label: 'Tel.', cell: 'B15', type: 'text', section: 'customer', placeholder: '' },
+      { key: 'fax', label: 'Fax', cell: 'B16', type: 'text', section: 'customer', placeholder: '' },
+
+      { key: 'projectPrincipal', label: 'Principal / Manufacturer', cell: 'B19', type: 'text', section: 'project', placeholder: '' },
+      { key: 'quantity', label: 'Quantity', cell: 'B20', type: 'text', section: 'project', placeholder: '' },
+      { key: 'objectOfSupply', label: 'Object of Supply', cell: 'B21', type: 'text', section: 'project', placeholder: '' },
+      { key: 'sampleForTrial', label: 'Sample for Trial', cell: 'B22', type: 'text', section: 'project', placeholder: '' },
+
+      { key: 'poDate', label: 'Date of P.O / D.P / L.C', cell: 'B25', type: 'text', section: 'payment', placeholder: 'DD/MM/YYYY' },
+      { key: 'exAmount', label: 'Ex-Amount', cell: 'D26', type: 'number', section: 'payment', placeholder: '0.00' },
+      { key: 'currency', label: 'Currency', cell: 'H26', type: 'text', section: 'payment', placeholder: 'EURO' },
+      { key: 'sellingPrice', label: 'Selling Price', cell: 'B27', type: 'number', section: 'payment', placeholder: '0.00' },
+      { key: 'euroRate', label: 'Euro Rate', cell: 'E27', type: 'number', section: 'payment', placeholder: '0.00' },
+      { key: 'finalDiscount', label: 'Final Discount', cell: 'B28', type: 'text', section: 'payment', placeholder: '' },
+      { key: 'commissionRate', label: 'Total Commission', cell: 'G28', type: 'number', section: 'payment', placeholder: '0.00' },
+      { key: 'deliveryTerms', label: 'Delivery Terms', cell: 'B29', type: 'text', section: 'payment', placeholder: '' },
+      { key: 'weekOfDelivery', label: 'Week of Delivery', cell: 'B30', type: 'text', section: 'payment', placeholder: '' },
+      { key: 'installationBy', label: 'Installation By', cell: 'B31', type: 'text', section: 'payment', placeholder: '' },
+      { key: 'netCurrency', label: 'Net Amount Currency', cell: 'H32', type: 'text', section: 'payment', placeholder: 'EURO' },
+      { key: 'paymentTerms', label: 'Payment Terms', cell: 'B33', type: 'text', section: 'payment', placeholder: '' },
+
+      { key: 'remarks', label: 'MHM Remarks', cell: 'C40', type: 'text', section: 'approval', placeholder: '' },
+      { key: 'preparedBy', label: 'Sales Engineer Name', cell: 'B37', type: 'text', section: 'approval', placeholder: '' },
+      { key: 'managementApproval', label: 'Management Approval', cell: 'F43', type: 'text', section: 'approval', placeholder: '' }
+    ];
+
+    const OIM_SECTIONS = [
+      { id: 'header', title: 'Document header', hint: 'The OIM # can stay blank and be added in Excel later.', cols: 2 },
+      { id: 'customer', title: 'Customer details', hint: 'Prefilled from the selected Tracker customer.', cols: 2 },
+      { id: 'project', title: 'Project details', hint: 'Object of Supply is prefilled from the job subject.', cols: 2 },
+      { id: 'payment', title: 'Payment & commercial details', hint: 'Numeric fields keep the template formulas working.', cols: 3 },
+      { id: 'approval', title: 'Approval & remarks', hint: 'Names and approval lines are editable.', cols: 2 }
     ];
 
     const EVENT_HEADERS = [
@@ -1476,7 +1548,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       if (!st || ALL_STATUSES.includes(st)) return st;
       const type = String(raw.Type || '');
       const note = String(raw['Follow Up Comment'] || '').toLowerCase();
-      const po = String(raw['PO / Invoice No.'] || '').trim();
+      const po = String(raw['PO #'] || raw['PO / Invoice No.'] || '').trim();
       const isService = type === 'Service';
 
       if (st === 'Closed') return 'Closed';
@@ -1524,8 +1596,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     const DEFAULT_LISTS = {
       status: ALL_STATUSES.slice(),
       type: ['Spares', 'Service', 'Sales'],
-      invoiceStatus: ['Not Invoiced', 'Invoiced', 'Paid'],
-      oimStatus: ['Not Started', 'In Progress', 'Completed'],
       followUp: ['', 'Thomas', 'Antonious', 'Team'],
       account: ['Mark', 'Robert', 'Bassem', 'Mina'],
       eventTypes: ['Meeting', 'Site_Visit', 'Quote_Deadline', 'Delivery_ETA', 'Service_Window', 'Follow_Up_Call'],
@@ -1536,37 +1606,37 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
     // Exact 22 Preloaded Tracker Records from Commition Google Sheet
     const PRELOADED_TRACKER = [
-      {"RFQ/PR":"","Opportunity":"","Subject":"Metso positioner Technical issue","Customer":"Savola United Sugar","Type":"Service","Date Acquired":"10/11/2026","Status":"Waiting","Follow Up":"Thomas","Follow Up Date":"11/01/2026","Follow Up Comment":"Waiting for the exit permit from Savola\nPotential for Spares","Account":"Bassem","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"Recurring Metso Positioner Failure on Control Valves ND9000","Customer":"British Petroleum","Type":"Service","Date Acquired":"26/10/2026","Status":"Waiting","Follow Up":"Antonious","Follow Up Date":"11/01/2026","Follow Up Comment":"Waiting to arrange a visit (need to respond on the last mail)","Account":"Robert","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"PR2026210874","Opportunity":"Q0583857AA","Subject":"PR2026210874 Urgent (PSA)","Customer":"MIDOR","Type":"Sales","Date Acquired":"29/10/2026","Status":"Out of Scope","Follow Up":"","Follow Up Date":"11/08/2026","Follow Up Comment":"Customer sent a PO","Account":"Robert","PO / Invoice No.":"PO2026241055","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"PR2026210921","Opportunity":"Q0557200AC","Subject":"PR2026210921 FOR BUTTERFLY CONTROL AND ON OFF VALVE","Customer":"MIDOR","Type":"Spares","Date Acquired":"11/10/2026","Status":"Proposal","Follow Up":"Thomas","Follow Up Date":"11/10/2026","Follow Up Comment":"Marco sent the quotation and waiting for PO","Account":"Robert","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"Q0577072AB","Subject":"AIRLIQUIDE SOKHNA/VALMET/REQ - BOR 133773 - TOP URGENT","Customer":"Airliquid sokhna","Type":"Spares","Date Acquired":"12/11/2026","Status":"Flag","Follow Up":"","Follow Up Date":"11/03/2027","Follow Up Comment":"Mark need to contact irfan for discount","Account":"Mark","PO / Invoice No.":"PO117781","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"3044","Opportunity":"Q0522298AF","Subject":"PR # 3044 VALMET / MOPCO","Customer":"MOPCO","Type":"Spares","Date Acquired":"23/09/2026","Status":"Proposal","Follow Up":"Thomas","Follow Up Date":"15/11/2026","Follow Up Comment":"Mina sent the quotation and waiting for PO","Account":"Mina","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"Q0578261AA","Subject":"MOPCO HV-308605 spare parts","Customer":"AlexFert","Type":"Spares","Date Acquired":"23/09/2026","Status":"Proposal","Follow Up":"Thomas","Follow Up Date":"16/11/2026","Follow Up Comment":"Budgetary (name must be changed from MOPCO to AlexFert)","Account":"Mina","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"PO2024241298","Customer":"MIDOR","Type":"Service","Date Acquired":"28/10/2025","Status":"Closed","Follow Up":"Antonious","Follow Up Date":"19/10/2026","Follow Up Comment":"Case closed after delivering all mounting brackets","Account":"Robert","PO / Invoice No.":"PO2024241298","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"AMOC tender no, 10/2025","Customer":"AMOC","Type":"Service","Date Acquired":"19/11/2026","Status":"Waiting","Follow Up":"Antonious","Follow Up Date":"19/11/2026","Follow Up Comment":"Christen will arrange the amount for purchace","Account":"Robert","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"21-FV-0031","Customer":"ERC","Type":"Service","Date Acquired":"30/7/2026","Status":"Closed","Follow Up":"Antonious","Follow Up Date":"19/11/2026","Follow Up Comment":"Antonious sent the requred documents to the customer","Account":"Robert","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"Maintenance Supervision Quotation – L4, T5 Valves and B1 Actuators","Customer":"EFC","Type":"Service","Date Acquired":"19/11/2026","Status":"Flag","Follow Up":"Antonious","Follow Up Date":"21/11/2026","Follow Up Comment":"Antonious need to follow up on the customer on the last mail sent","Account":"Mina","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"3835-210_AHC Project_Control Valve 1CO2-FV-0010 DAMAGE","Customer":"ENPPI","Type":"Service","Date Acquired":"11/02/2026","Status":"Closed","Follow Up":"Team","Follow Up Date":"21/11/2026","Follow Up Comment":"Antonious has sent a report for the customer","Account":"Robert","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"45591","Opportunity":"345-26003895","Subject":"AICE Offer PR.NO. 45591","Customer":"AICE","Type":"Spares","Date Acquired":"11/02/2026","Status":"In Progress","Follow Up":"Thomas","Follow Up Date":"22/11/2026","Follow Up Comment":"Christen will proceed with the order after we recived the PO","Account":"Bassem","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"41966","Opportunity":"Q0531980AC","Subject":"Ezz Rolling Mills - PR#41966 - Budget 2026 - Automation- Valmet Spare Parts - Jamesbury","Customer":"EzzSteel Sokhna","Type":"Spares","Date Acquired":"24/02/2026","Status":"Waiting","Follow Up":"Antonious","Follow Up Date":"23/11/2026","Follow Up Comment":"waiting for PO","Account":"Mark","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"134202","Opportunity":"Q0584793AA","Subject":"RFQ 134202 MAPAG Valves","Customer":"Airliquid Alex","Type":"Spares","Date Acquired":"11/03/2026","Status":"In Progress","Follow Up":"Thomas","Follow Up Date":"23/11/2026","Follow Up Comment":"Christen will proceed with the order after we recived the PO","Account":"Mark","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"","Customer":"SIDPIC","Type":"Spares","Date Acquired":"18/11/2026","Status":"Waiting","Follow Up":"Thomas","Follow Up Date":"23/11/2026","Follow Up Comment":"Send mail to customer waiting followup","Account":"Mina","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"","Subject":"NCMP / EBRO / T211 SPARE PARTS","Customer":"NCMP","Type":"Spares","Date Acquired":"19/11/2026","Status":"Waiting","Follow Up":"Thomas","Follow Up Date":"23/11/2026","Follow Up Comment":"Bassem is discussing with the customer the quantities","Account":"Bassem","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"42410","Opportunity":"Q0576517AA","Subject":"EZZ STEEL SOKHNA/VALMET/Budget 2026 - Automation -NELES & SIRCA - Valves Spare parts - Q2-PR#42410","Customer":"EzzSteel Sokhna","Type":"Spares","Date Acquired":"23/09/2026","Status":"Flag","Follow Up":"Antonious","Follow Up Date":"24/9/2026","Follow Up Comment":"Need to proceed with the Quotation","Account":"Mark","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"1120004434","Opportunity":"","Subject":"RFQ# 1120004434","Customer":"ERC","Type":"Service","Date Acquired":"30/06/2026","Status":"In Progress","Follow Up":"Antonious","Follow Up Date":"28/9/2026","Follow Up Comment":"Waiting ERC request for completion","Account":"Robert","PO / Invoice No.":"","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"90437","Opportunity":"","Subject":"PO359/2026 Valmet FOC (# 90437)","Customer":"SIIC","Type":"Service","Date Acquired":"11/11/2026","Status":"Waiting","Follow Up":"","Follow Up Date":"","Follow Up Comment":"Install the old actuator on the new valve body in the warehouse","Account":"Bassem","PO / Invoice No.":"PO359/2026","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"6000017482","Opportunity":"","Subject":"[CONTRACT (LOA)]-[ PO# 4500067843 / RFP# 6000017482 - RFP 1 - Motorized Butterfly Valves Project]-[COST CENTER]-[LOCAL]-[SERVICE /GOODS]-[Motorized Butterfly Valves Project]-[ANASIA]","Customer":"AUC","Type":"Service","Date Acquired":"28/10/2026","Status":"In Progress","Follow Up":"","Follow Up Date":"","Follow Up Comment":"Need to make a site visit","Account":"Mark","PO / Invoice No.":"4500067843","Invoice Status":"","OIM Status":"","OIM Date":""},
-      {"RFQ/PR":"","Opportunity":"Q0549207AF","Subject":"EzzSteel PO38606, Q0549207AE","Customer":"EzzSteel Sokhna","Type":"Spares","Date Acquired":"18/10/2026","Status":"Flag","Follow Up":"","Follow Up Date":"","Follow Up Comment":"Mark recived the qoutation","Account":"Mark","PO / Invoice No.":"38606","Invoice Status":"","OIM Status":"","OIM Date":""}
+      {"RFQ/PR":"","Opportunity":"","Subject":"Metso positioner Technical issue","Customer":"Savola United Sugar","Type":"Service","Date Acquired":"10/11/2026","Status":"Waiting","Follow Up":"Thomas","Follow Up Date":"11/01/2026","Follow Up Comment":"Waiting for the exit permit from Savola\nPotential for Spares","Account":"Bassem","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"Recurring Metso Positioner Failure on Control Valves ND9000","Customer":"British Petroleum","Type":"Service","Date Acquired":"26/10/2026","Status":"Waiting","Follow Up":"Antonious","Follow Up Date":"11/01/2026","Follow Up Comment":"Waiting to arrange a visit (need to respond on the last mail)","Account":"Robert","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"PR2026210874","Opportunity":"Q0583857AA","Subject":"PR2026210874 Urgent (PSA)","Customer":"MIDOR","Type":"Sales","Date Acquired":"29/10/2026","Status":"Out of Scope","Follow Up":"","Follow Up Date":"11/08/2026","Follow Up Comment":"Customer sent a PO","Account":"Robert","PO #":"PO2026241055","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"PR2026210921","Opportunity":"Q0557200AC","Subject":"PR2026210921 FOR BUTTERFLY CONTROL AND ON OFF VALVE","Customer":"MIDOR","Type":"Spares","Date Acquired":"11/10/2026","Status":"Proposal","Follow Up":"Thomas","Follow Up Date":"11/10/2026","Follow Up Comment":"Marco sent the quotation and waiting for PO","Account":"Robert","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"Q0577072AB","Subject":"AIRLIQUIDE SOKHNA/VALMET/REQ - BOR 133773 - TOP URGENT","Customer":"Airliquid sokhna","Type":"Spares","Date Acquired":"12/11/2026","Status":"Flag","Follow Up":"","Follow Up Date":"11/03/2027","Follow Up Comment":"Mark need to contact irfan for discount","Account":"Mark","PO #":"PO117781","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"3044","Opportunity":"Q0522298AF","Subject":"PR # 3044 VALMET / MOPCO","Customer":"MOPCO","Type":"Spares","Date Acquired":"23/09/2026","Status":"Proposal","Follow Up":"Thomas","Follow Up Date":"15/11/2026","Follow Up Comment":"Mina sent the quotation and waiting for PO","Account":"Mina","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"Q0578261AA","Subject":"MOPCO HV-308605 spare parts","Customer":"AlexFert","Type":"Spares","Date Acquired":"23/09/2026","Status":"Proposal","Follow Up":"Thomas","Follow Up Date":"16/11/2026","Follow Up Comment":"Budgetary (name must be changed from MOPCO to AlexFert)","Account":"Mina","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"PO2024241298","Customer":"MIDOR","Type":"Service","Date Acquired":"28/10/2025","Status":"Closed","Follow Up":"Antonious","Follow Up Date":"19/10/2026","Follow Up Comment":"Case closed after delivering all mounting brackets","Account":"Robert","PO #":"PO2024241298","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"AMOC tender no, 10/2025","Customer":"AMOC","Type":"Service","Date Acquired":"19/11/2026","Status":"Waiting","Follow Up":"Antonious","Follow Up Date":"19/11/2026","Follow Up Comment":"Christen will arrange the amount for purchace","Account":"Robert","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"21-FV-0031","Customer":"ERC","Type":"Service","Date Acquired":"30/7/2026","Status":"Closed","Follow Up":"Antonious","Follow Up Date":"19/11/2026","Follow Up Comment":"Antonious sent the requred documents to the customer","Account":"Robert","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"Maintenance Supervision Quotation – L4, T5 Valves and B1 Actuators","Customer":"EFC","Type":"Service","Date Acquired":"19/11/2026","Status":"Flag","Follow Up":"Antonious","Follow Up Date":"21/11/2026","Follow Up Comment":"Antonious need to follow up on the customer on the last mail sent","Account":"Mina","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"3835-210_AHC Project_Control Valve 1CO2-FV-0010 DAMAGE","Customer":"ENPPI","Type":"Service","Date Acquired":"11/02/2026","Status":"Closed","Follow Up":"Team","Follow Up Date":"21/11/2026","Follow Up Comment":"Antonious has sent a report for the customer","Account":"Robert","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"45591","Opportunity":"345-26003895","Subject":"AICE Offer PR.NO. 45591","Customer":"AICE","Type":"Spares","Date Acquired":"11/02/2026","Status":"In Progress","Follow Up":"Thomas","Follow Up Date":"22/11/2026","Follow Up Comment":"Christen will proceed with the order after we recived the PO","Account":"Bassem","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"41966","Opportunity":"Q0531980AC","Subject":"Ezz Rolling Mills - PR#41966 - Budget 2026 - Automation- Valmet Spare Parts - Jamesbury","Customer":"EzzSteel Sokhna","Type":"Spares","Date Acquired":"24/02/2026","Status":"Waiting","Follow Up":"Antonious","Follow Up Date":"23/11/2026","Follow Up Comment":"waiting for PO","Account":"Mark","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"134202","Opportunity":"Q0584793AA","Subject":"RFQ 134202 MAPAG Valves","Customer":"Airliquid Alex","Type":"Spares","Date Acquired":"11/03/2026","Status":"In Progress","Follow Up":"Thomas","Follow Up Date":"23/11/2026","Follow Up Comment":"Christen will proceed with the order after we recived the PO","Account":"Mark","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"","Customer":"SIDPIC","Type":"Spares","Date Acquired":"18/11/2026","Status":"Waiting","Follow Up":"Thomas","Follow Up Date":"23/11/2026","Follow Up Comment":"Send mail to customer waiting followup","Account":"Mina","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"","Subject":"NCMP / EBRO / T211 SPARE PARTS","Customer":"NCMP","Type":"Spares","Date Acquired":"19/11/2026","Status":"Waiting","Follow Up":"Thomas","Follow Up Date":"23/11/2026","Follow Up Comment":"Bassem is discussing with the customer the quantities","Account":"Bassem","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"42410","Opportunity":"Q0576517AA","Subject":"EZZ STEEL SOKHNA/VALMET/Budget 2026 - Automation -NELES & SIRCA - Valves Spare parts - Q2-PR#42410","Customer":"EzzSteel Sokhna","Type":"Spares","Date Acquired":"23/09/2026","Status":"Flag","Follow Up":"Antonious","Follow Up Date":"24/9/2026","Follow Up Comment":"Need to proceed with the Quotation","Account":"Mark","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"1120004434","Opportunity":"","Subject":"RFQ# 1120004434","Customer":"ERC","Type":"Service","Date Acquired":"30/06/2026","Status":"In Progress","Follow Up":"Antonious","Follow Up Date":"28/9/2026","Follow Up Comment":"Waiting ERC request for completion","Account":"Robert","PO #":"","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"90437","Opportunity":"","Subject":"PO359/2026 Valmet FOC (# 90437)","Customer":"SIIC","Type":"Service","Date Acquired":"11/11/2026","Status":"Waiting","Follow Up":"","Follow Up Date":"","Follow Up Comment":"Install the old actuator on the new valve body in the warehouse","Account":"Bassem","PO #":"PO359/2026","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"6000017482","Opportunity":"","Subject":"[CONTRACT (LOA)]-[ PO# 4500067843 / RFP# 6000017482 - RFP 1 - Motorized Butterfly Valves Project]-[COST CENTER]-[LOCAL]-[SERVICE /GOODS]-[Motorized Butterfly Valves Project]-[ANASIA]","Customer":"AUC","Type":"Service","Date Acquired":"28/10/2026","Status":"In Progress","Follow Up":"","Follow Up Date":"","Follow Up Comment":"Need to make a site visit","Account":"Mark","PO #":"4500067843","Invoice #":"","OIM #":"","OIM Date":""},
+      {"RFQ/PR":"","Opportunity":"Q0549207AF","Subject":"EzzSteel PO38606, Q0549207AE","Customer":"EzzSteel Sokhna","Type":"Spares","Date Acquired":"18/10/2026","Status":"Flag","Follow Up":"","Follow Up Date":"","Follow Up Comment":"Mark recived the qoutation","Account":"Mark","PO #":"38606","Invoice #":"","OIM #":"","OIM Date":""}
     ];
 
     // Exact 5 Preloaded Event_Memory Records
     const PRELOADED_EVENTS = [
-      {"Event_ID":"EVT-01","Event_Date":"2026-11-24","Event_Time":"09:00 EET","Event_Type":"Follow_Up_Call","Title":"Confirm PO numbers with Christen (AICE PR 45591 & Airliquid Alex RFQ 134202)","Linked_Ref":"45591 / 134202","Stakeholders":"Thomas, Christen, Bassem, Mark","Prep_or_Outcome":"Log PO numbers in Col L and set Invoice Status to Not Invoiced","Status":"Upcoming"},
+      {"Event_ID":"EVT-01","Event_Date":"2026-11-24","Event_Time":"09:00 EET","Event_Type":"Follow_Up_Call","Title":"Confirm PO numbers with Christen (AICE PR 45591 & Airliquid Alex RFQ 134202)","Linked_Ref":"45591 / 134202","Stakeholders":"Thomas, Christen, Bassem, Mark","Prep_or_Outcome":"Log PO numbers in Col L and add the invoice number in Col M when issued","Status":"Upcoming"},
       {"Event_ID":"EVT-02","Event_Date":"2026-11-24","Event_Time":"10:30 EET","Event_Type":"Site_Visit","Title":"Schedule AUC Motorized Butterfly Valves Site Visit (PO# 4500067843)","Linked_Ref":"6000017482 / 4500067843","Stakeholders":"Thomas, Mark, AUC","Prep_or_Outcome":"Assign follow-up owner and confirm site access date","Status":"Upcoming"},
       {"Event_ID":"EVT-03","Event_Date":"2026-11-25","Event_Time":"10:00 EET","Event_Type":"Service_Window","Title":"SIIC Warehouse Assembly: Install old actuator on new valve body (PO359/2026)","Linked_Ref":"90437 / PO359/2026","Stakeholders":"Thomas, Bassem, Warehouse","Prep_or_Outcome":"Valmet FOC job - verify parts readiness and schedule assembly","Status":"Upcoming"},
       {"Event_ID":"EVT-04","Event_Date":"2026-11-25","Event_Time":"14:00 EET","Event_Type":"Follow_Up_Call","Title":"Savola Exit Permit & Spares Upsell Check (Metso positioner issue)","Linked_Ref":"Savola United Sugar","Stakeholders":"Thomas, Bassem, Savola","Prep_or_Outcome":"Follow up on exit permit and open linked Spares opportunity","Status":"Upcoming"},
-      {"Event_ID":"EVT-05","Event_Date":"2026-11-26","Event_Time":"11:00 EET","Event_Type":"Follow_Up_Call","Title":"Commission Gate Audit: MIDOR PO2024241298, ERC 21-FV-0031, ENPPI 1CO2-FV-0010","Linked_Ref":"Closed Service Jobs","Stakeholders":"Thomas, Antonious, Robert","Prep_or_Outcome":"Fill missing PO/Invoice No., Invoice Status, and OIM Status for Closed rows","Status":"Upcoming"}
+      {"Event_ID":"EVT-05","Event_Date":"2026-11-26","Event_Time":"11:00 EET","Event_Type":"Follow_Up_Call","Title":"Commission Gate Audit: MIDOR PO2024241298, ERC 21-FV-0031, ENPPI 1CO2-FV-0010","Linked_Ref":"Closed Service Jobs","Stakeholders":"Thomas, Antonious, Robert","Prep_or_Outcome":"Fill missing PO #, Invoice #, OIM # and OIM Date for Closed rows","Status":"Upcoming"}
     ];
 
     // Production Install Base starts empty. Add components in the app or pull them from Sheets.
@@ -1605,6 +1675,7 @@ Eng. Khaled Mansour, MIDOR`;
       installOpenGroups: {},
       eventFilter: 'All',
       commissionShowAll: false,
+      oim: { uid: '', form: {} },
       // Settings & Dual-Sync State
       cfg: {
         sheetsEndpointUrl: DEFAULT_SHEETS_ENDPOINT,
@@ -1652,6 +1723,15 @@ Eng. Khaled Mansour, MIDOR`;
       TRACKER_HEADERS.forEach(h => {
         obj[h] = raw[h] !== undefined && raw[h] !== null ? String(raw[h]).trim() : '';
       });
+      // Migrate the old combined PO/invoice field and status labels into the new
+      // document-number columns. Old OIM status is intentionally not converted
+      // into a number — the OIM # is added later from the prepared document.
+      const legacyPo = String(raw['PO / Invoice No.'] || '').trim();
+      const legacyInvStatus = String(raw['Invoice Status'] || '').trim();
+      if (!Object.prototype.hasOwnProperty.call(raw, 'PO #')) obj['PO #'] = legacyPo;
+      if (!Object.prototype.hasOwnProperty.call(raw, 'Invoice #') && ['Invoiced', 'Paid'].includes(legacyInvStatus)) {
+        obj['Invoice #'] = legacyPo;
+      }
       // Non-sheet marker preserved from the old "Flag" status.
       obj.Attention = raw.Attention === 'Yes' || raw.Status === 'Flag' ? 'Yes' : (raw.Attention || '');
       obj.Status = migrateTrackerStatus(obj);
@@ -1855,8 +1935,6 @@ Eng. Khaled Mansour, MIDOR`;
           // Status vocabulary is app-owned; never let an older sheet payload restore it.
           state.lists.status = ALL_STATUSES.slice();
           if (Array.isArray(data.lists.type) && data.lists.type.length) state.lists.type = data.lists.type;
-          if (Array.isArray(data.lists.invoiceStatus) && data.lists.invoiceStatus.length) state.lists.invoiceStatus = data.lists.invoiceStatus;
-          if (Array.isArray(data.lists.oimStatus) && data.lists.oimStatus.length) state.lists.oimStatus = data.lists.oimStatus;
         }
 
         const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1974,9 +2052,9 @@ Eng. Khaled Mansour, MIDOR`;
       // Sheet 3: Summary (Live Excel Formulas across rows 2-200)
       const summaryAOA = [
         ['COMMISSION READINESS SUMMARY', 'Count'],
-        ['Ready to Collect (Closed + Paid + OIM Completed)', { t: 'n', f: 'COUNTIFS(Tracker!$G$2:$G$200,"Closed",Tracker!$M$2:$M$200,"Paid",Tracker!$N$2:$N$200,"Completed")' }],
-        ['Closed Jobs Missing Invoice/OIM', { t: 'n', f: 'COUNTIF(Tracker!$G$2:$G$200,"Closed")-B2' }],
-        ['With Vendor / Logistics Missing PO#', { t: 'n', f: 'COUNTIFS(Tracker!$G$2:$G$200,"With Vendor",Tracker!$L$2:$L$200,"")+COUNTIFS(Tracker!$G$2:$G$200,"PO Received - Logistics",Tracker!$L$2:$L$200,"")' }],
+        ['Ready to Collect (Closed + PO # + Invoice # + OIM # + OIM Date)', { t: 'n', f: 'COUNTIFS(Tracker!$G$2:$G$200,"Closed",Tracker!$L$2:$L$200,"<>",Tracker!$M$2:$M$200,"<>",Tracker!$N$2:$N$200,"<>",Tracker!$O$2:$O$200,"<>")' }],
+        ['Closed Jobs Missing Document Number/Date', { t: 'n', f: 'COUNTIF(Tracker!$G$2:$G$200,"Closed")-B2' }],
+        ['With Vendor / Logistics Missing PO #', { t: 'n', f: 'COUNTIFS(Tracker!$G$2:$G$200,"With Vendor",Tracker!$L$2:$L$200,"")+COUNTIFS(Tracker!$G$2:$G$200,"PO Received - Logistics",Tracker!$L$2:$L$200,"")' }],
         ['Total Logged Opportunities', { t: 'n', f: 'COUNTA(Tracker!$D$2:$D$200)' }],
         [],
         ['PIPELINE BY STATUS', 'Count'],
@@ -2002,19 +2080,12 @@ Eng. Khaled Mansour, MIDOR`;
       XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
 
       // Sheet 4: Lists (Dropdown Enums)
-      const maxLen = Math.max(
-        state.lists.status.length,
-        state.lists.type.length,
-        state.lists.invoiceStatus.length,
-        state.lists.oimStatus.length
-      );
-      const listsAOA = [['Status', '', '', 'Type', '', 'Invoice Status', '', 'OIM Status']];
+      const maxLen = Math.max(state.lists.status.length, state.lists.type.length);
+      const listsAOA = [['Status', '', '', 'Type']];
       for (let i = 0; i < maxLen; i++) {
         listsAOA.push([
           state.lists.status[i] || '', '', '',
-          state.lists.type[i] || '', '',
-          state.lists.invoiceStatus[i] || '', '',
-          state.lists.oimStatus[i] || ''
+          state.lists.type[i] || ''
         ]);
       }
       const wsLists = XLSX.utils.aoa_to_sheet(listsAOA);
@@ -2052,18 +2123,41 @@ Eng. Khaled Mansour, MIDOR`;
       const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
       const trkSheetName = wb.SheetNames.find(n => n.toLowerCase() === 'tracker') || wb.SheetNames[0];
       const trkRows = XLSX.utils.sheet_to_json(wb.Sheets[trkSheetName], { header: 1, defval: '' });
+      const headerRow = (trkRows[0] || []).map(v => String(v ?? '').trim());
+
+      // Prefer header names so older exports are migrated instead of having a
+      // status label imported into a document-number column by position.
+      const LEGACY_TRACKER_HEADERS = ['PO / Invoice No.', 'Invoice Status', 'OIM Status'];
+      const columnMap = {};
+      const legacyColumnMap = {};
+      TRACKER_HEADERS.forEach(h => {
+        const idx = headerRow.indexOf(h);
+        if (idx >= 0) columnMap[h] = idx;
+      });
+      LEGACY_TRACKER_HEADERS.forEach(h => {
+        const idx = headerRow.indexOf(h);
+        if (idx >= 0) legacyColumnMap[h] = idx;
+      });
+      const recognizedHeader = Object.keys(columnMap).length > 0 || Object.keys(legacyColumnMap).length > 0;
+      if (!recognizedHeader) TRACKER_HEADERS.forEach((h, idx) => { columnMap[h] = idx; });
 
       const importedTracker = [];
       for (let i = 1; i < trkRows.length; i++) {
         const r = trkRows[i];
         if (!r.slice(0, 15).some(c => String(c || '').trim() !== '')) continue;
         const obj = {};
-        TRACKER_HEADERS.forEach((h, idx) => {
+        TRACKER_HEADERS.forEach(h => {
+          const idx = columnMap[h];
+          if (idx === undefined) return;
           if (h === 'Date Acquired' || h === 'Follow Up Date' || h === 'OIM Date') {
             obj[h] = formatImportedCellDate(r[idx]);
           } else {
             obj[h] = r[idx] !== undefined && r[idx] !== null ? String(r[idx]).trim() : '';
           }
+        });
+        Object.keys(legacyColumnMap).forEach(h => {
+          const idx = legacyColumnMap[h];
+          obj[h] = r[idx] !== undefined && r[idx] !== null ? String(r[idx]).trim() : '';
         });
         importedTracker.push(normalizeTrackerRow(obj, i));
       }
@@ -2288,27 +2382,30 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
     function isCommissionReady(r) {
-      return r.Status === 'Closed' && r['Invoice Status'] === 'Paid' && r['OIM Status'] === 'Completed';
+      return r.Status === 'Closed'
+        && Boolean(String(r['PO #'] || '').trim())
+        && Boolean(String(r['Invoice #'] || '').trim())
+        && Boolean(String(r['OIM #'] || '').trim())
+        && Boolean(String(r['OIM Date'] || '').trim());
     }
 
     function isCommissionBlocked(r) {
-      return r.Status === 'Closed' && (!r['PO / Invoice No.'] || r['Invoice Status'] !== 'Paid' || r['OIM Status'] !== 'Completed');
+      return r.Status === 'Closed' && !isCommissionReady(r);
     }
 
     function isCommissionGap(r) {
       if (['Lost / Cancelled', 'Out of Scope', 'On Hold'].includes(r.Status)) return false;
       if (isCommissionBlocked(r)) return true;
-      if (EXECUTION_STATUSES.includes(r.Status) && !r['PO / Invoice No.']) return true;
+      if (EXECUTION_STATUSES.includes(r.Status) && !String(r['PO #'] || '').trim()) return true;
       return false;
     }
 
     function getCommissionMissingBadges(r) {
       const list = [];
-      if (!r['PO / Invoice No.']) list.push('Missing PO#');
-      if (!r['Invoice Status']) list.push('Invoice Blank');
-      else if (r['Invoice Status'] !== 'Paid') list.push(`Inv: ${r['Invoice Status']}`);
-      if (!r['OIM Status']) list.push('OIM Blank');
-      else if (r['OIM Status'] !== 'Completed') list.push(`OIM: ${r['OIM Status']}`);
+      if (!String(r['PO #'] || '').trim()) list.push('Missing PO #');
+      if (!String(r['Invoice #'] || '').trim()) list.push('Missing Invoice#');
+      if (!String(r['OIM #'] || '').trim()) list.push('OIM # not added yet');
+      if (!String(r['OIM Date'] || '').trim()) list.push('Missing OIM Date');
       return list;
     }
 
@@ -2380,9 +2477,9 @@ Eng. Khaled Mansour, MIDOR`;
       'F/U Date (I)': 'Follow Up Date',
       'Elapsed': 'Follow Up Date',
       'Acct (K)': 'Account',
-      'PO / Inv (L)': 'PO / Invoice No.',
-      'Invoice (M)': 'Invoice Status',
-      'OIM (N)': 'OIM Status'
+      'PO #': 'PO #',
+      'Invoice #': 'Invoice #',
+      'OIM #': 'OIM #'
     };
 
     function sortKeyForHeader(headerText) {
@@ -2692,12 +2789,14 @@ Eng. Khaled Mansour, MIDOR`;
       pipeline: ['Pipeline Tracker', 'Opportunities, follow-ups and commission gaps across Spares and Service work'],
       install: ['Install Base Tracker', 'Dashboard, filters and component history for installed valves, actuators, positioners and other components'],
       commission: ['Commission Gate & Summary', 'Commission readiness, blocked invoices/OIM items, and inline updates across all jobs'],
+      oim: ['OIM Preparation', 'Prefill the supplied Excel template from Tracker data, complete the remaining fields, and download the workbook'],
       events: ['Event Memory', 'Scheduled site visits, warehouse actuator assemblies, PO verifications & follow-ups'],
       ai: ['AI Second Brain (Gemini)', 'Structured /log email parser & live context-aware Second Brain Chat']
     };
 
     function switchTab(tab) {
       state.activeTab = tab;
+      if (tab === 'oim') ensureOimSelection();
       toggleMobileSidebar(false);
       renderAll();
     }
@@ -2798,6 +2897,7 @@ Eng. Khaled Mansour, MIDOR`;
       else if (state.activeTab === 'pipeline') main.innerHTML = renderPipelineTracker();
       else if (state.activeTab === 'install') main.innerHTML = renderInstallBase();
       else if (state.activeTab === 'commission') main.innerHTML = renderCommissionGate();
+      else if (state.activeTab === 'oim') main.innerHTML = renderOimPreparation();
       else if (state.activeTab === 'events') main.innerHTML = renderEventMemory();
       else if (state.activeTab === 'ai') main.innerHTML = renderAISecondBrain();
 
@@ -2969,7 +3069,7 @@ Eng. Khaled Mansour, MIDOR`;
                       </div>
                       <p class="text-xs text-slate-700 truncate">${esc(r.Subject || '(Missing Subject)')}</p>
                       <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        ${r['PO / Invoice No.'] ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">PO: ${esc(r['PO / Invoice No.'])}</span>` : ''}
+                        ${r['PO #'] ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">PO: ${esc(r['PO #'])}</span>` : ''}
                         ${badges.map(b => `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">${esc(b)}</span>`).join('')}
                       </div>
                     </div>
@@ -3202,7 +3302,7 @@ Eng. Khaled Mansour, MIDOR`;
             <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
               <div class="relative flex-1">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input id="pipelineSearch" type="text" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value; renderAllPreserveFocus();" placeholder="Search Customer, Subject, RFQ/PR, Opportunity, PO#, Comment..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+                <input id="pipelineSearch" type="text" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value; renderAllPreserveFocus();" placeholder="Search Customer, Subject, RFQ/PR, Opportunity, PO #, Invoice #, OIM #..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <select onchange="state.filters.status=this.value; renderAll();" class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white outline-none">
@@ -3249,9 +3349,9 @@ Eng. Khaled Mansour, MIDOR`;
                   <th onclick="toggleSort('F/U Date (I)')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">F/U Date (I) ${state.filters.sortBy === 'Follow Up Date' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                   <th onclick="toggleSort('Elapsed')" class="py-3 px-2 hover:bg-indigo-50 transition-colors" title="Days since Follow Up Date (negative = upcoming)">Elapsed ${state.filters.sortBy === 'Elapsed' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                   <th onclick="toggleSort('Acct (K)')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">Acct (K) ${state.filters.sortBy === 'Account' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                  <th onclick="toggleSort('PO / Inv (L)')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">PO / Inv (L) ${state.filters.sortBy === 'PO / Invoice No.' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                  <th onclick="toggleSort('Invoice (M)')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">Invoice (M) ${state.filters.sortBy === 'Invoice Status' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
-                  <th onclick="toggleSort('OIM (N)')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">OIM (N) ${state.filters.sortBy === 'OIM Status' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                  <th onclick="toggleSort('PO #')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">PO # ${state.filters.sortBy === 'PO #' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                  <th onclick="toggleSort('Invoice #')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">Invoice # ${state.filters.sortBy === 'Invoice #' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
+                  <th onclick="toggleSort('OIM #')" class="py-3 px-2 hover:bg-indigo-50 transition-colors">OIM # ${state.filters.sortBy === 'OIM #' ? (state.filters.sortDir === 'asc' ? '▲' : '▼') : ''}</th>
                   <th class="py-3 pl-2 pr-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -3310,18 +3410,17 @@ Eng. Khaled Mansour, MIDOR`;
                       </td>
                       <td class="py-3 px-2 ${elapsedClass} text-[11px] whitespace-nowrap" title="${esc(elapsedTitle)}">${esc(elapsedText)}</td>
                       <td class="py-3 px-2 font-medium text-slate-700">${esc(r.Account)}</td>
-                      <td class="py-3 px-2 font-mono text-[11px] ${r['PO / Invoice No.'] ? 'text-slate-900 font-semibold' : 'text-slate-400'}">${esc(r['PO / Invoice No.'] || '—')}</td>
                       <td class="py-3 px-2">
-                        <select onchange="inlineEditTracker('${r._uid}','Invoice Status',this.value)" class="px-2 py-1 rounded-lg border text-[11px] cursor-pointer outline-none ${r['Invoice Status'] === 'Paid' ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold' : 'bg-white border-slate-200 text-slate-700'}">
-                          <option value="">—</option>
-                          ${state.lists.invoiceStatus.map(v => `<option value="${esc(v)}" ${r['Invoice Status'] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-                        </select>
+                        <input type="text" value="${esc(r['PO #'] || '')}" onchange="inlineEditTracker('${r._uid}','PO #',this.value)" placeholder="—" class="w-28 px-2 py-1 rounded-lg border border-slate-300 font-mono text-[11px] focus:ring-2 focus:ring-emerald-500 outline-none" />
                       </td>
                       <td class="py-3 px-2">
-                        <select onchange="inlineEditTracker('${r._uid}','OIM Status',this.value)" class="px-2 py-1 rounded-lg border text-[11px] cursor-pointer outline-none ${r['OIM Status'] === 'Completed' ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold' : 'bg-white border-slate-200 text-slate-700'}">
-                          <option value="">—</option>
-                          ${state.lists.oimStatus.map(v => `<option value="${esc(v)}" ${r['OIM Status'] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-                        </select>
+                        <input type="text" value="${esc(r['Invoice #'] || '')}" onchange="inlineEditTracker('${r._uid}','Invoice #',this.value)" placeholder="—" class="w-28 px-2 py-1 rounded-lg border border-slate-300 font-mono text-[11px] focus:ring-2 focus:ring-emerald-500 outline-none" />
+                      </td>
+                      <td class="py-3 px-2">
+                        <div class="inline-flex items-center gap-1">
+                          <input type="text" value="${esc(r['OIM #'] || '')}" onchange="inlineEditTracker('${r._uid}','OIM #',this.value)" placeholder="—" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-mono text-[11px] focus:ring-2 focus:ring-emerald-500 outline-none" />
+                          <button onclick="openOimPreparation('${r._uid}')" class="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 border border-emerald-200" title="Prepare OIM document"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i></button>
+                        </div>
                       </td>
                       <td class="py-3 pl-2 pr-4 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1">
@@ -4253,6 +4352,311 @@ Eng. Khaled Mansour, MIDOR`;
       return html || '<p class="text-xs text-slate-400">No statuses in use yet.</p>';
     }
 
+    // =========================================================================
+    // OIM PREPARATION — fill the supplied template without changing its layout
+    // =========================================================================
+    function oimRowLabel(r, idx) {
+      const ref = r.Opportunity || r['RFQ/PR'] || 'No ref';
+      const subject = r.Subject ? ` — ${r.Subject}` : '';
+      return `${String(idx + 1).padStart(2, '0')} • ${r.Customer || 'No customer'} • ${ref}${subject}`;
+    }
+
+    function buildOimForm(row) {
+      const form = {};
+      OIM_FIELDS.forEach(f => { form[f.key] = ''; });
+      if (!row) return form;
+
+      const todayText = normalizeDateDisplay(todayISO());
+      form.oimNumber = String(row['OIM #'] || '').trim();
+      form.date = String(row['OIM Date'] || '').trim() || todayText;
+      form.offerRef = String(row.Opportunity || row['RFQ/PR'] || '').trim();
+      form.to = String(row.Customer || '').trim();
+      form.company = String(row.Customer || '').trim();
+      form.salesEngineer = String(row['Follow Up'] || '').trim();
+      form.preparedBy = String(row['Follow Up'] || '').trim() || 'Mina Ayman';
+      form.objectOfSupply = String(row.Subject || '').trim();
+      return form;
+    }
+
+    function ensureOimSelection() {
+      if (state.oim.uid && state.tracker.some(r => r._uid === state.oim.uid)) return;
+      if (!state.tracker.length) {
+        state.oim.uid = '';
+        state.oim.form = buildOimForm(null);
+        return;
+      }
+      state.oim.uid = state.tracker[0]._uid;
+      state.oim.form = buildOimForm(state.tracker[0]);
+    }
+
+    function selectOimRow(uid) {
+      const row = state.tracker.find(r => r._uid === uid);
+      if (!row) return;
+      state.oim.uid = uid;
+      state.oim.form = buildOimForm(row);
+      renderAll();
+    }
+
+    function openOimPreparation(uid) {
+      const row = state.tracker.find(r => r._uid === uid);
+      if (!row) return;
+      state.oim.uid = uid;
+      state.oim.form = buildOimForm(row);
+      state.activeTab = 'oim';
+      renderAll();
+      const picker = document.getElementById('oimRowSelect');
+      if (picker) picker.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
+    function openOimPreparationFromModal() {
+      const uid = document.getElementById('rec_id').value;
+      if (!uid) {
+        showToast('Save the new Tracker row first, then prepare its OIM.', 'info');
+        return;
+      }
+      closeModal('recordModal');
+      openOimPreparation(uid);
+    }
+
+    function openOimPreparationFromCommissionModal() {
+      const uid = document.getElementById('comm_id').value;
+      if (!uid) return;
+      closeModal('commissionModal');
+      openOimPreparation(uid);
+    }
+
+    function updateOimField(key, value) {
+      if (!Object.prototype.hasOwnProperty.call(state.oim.form, key)) return;
+      state.oim.form[key] = String(value ?? '');
+    }
+
+    function resetOimForm() {
+      const row = state.tracker.find(r => r._uid === state.oim.uid);
+      if (!row) return;
+      state.oim.form = buildOimForm(row);
+      renderAll();
+      showToast('OIM form reset to Tracker values.', 'info');
+    }
+
+    function saveOimNumberToTracker() {
+      const row = state.tracker.find(r => r._uid === state.oim.uid);
+      if (!row) return;
+      const next = String(state.oim.form.oimNumber || '').trim();
+      if (!next) {
+        showToast('Enter an OIM # in the form first.', 'info');
+        return;
+      }
+      row['OIM #'] = next;
+      saveDataLocal(true);
+      renderAll();
+      showToast(`OIM # ${next} saved to ${row.Customer}.`, 'success');
+    }
+
+    function oimFieldInput(f) {
+      const value = esc(state.oim.form[f.key] || '');
+      const id = `oim_field_${f.key}`;
+      const change = `updateOimField('${f.key}',this.value)`;
+      const classes = 'w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none';
+      if (f.key === 'remarks') {
+        return `<textarea id="${id}" rows="3" onchange="${change}" placeholder="${esc(f.placeholder)}" class="${classes} resize-y">${value}</textarea>`;
+      }
+      if (f.type === 'number') {
+        return `<input id="${id}" type="number" step="any" min="0" value="${value}" onchange="${change}" placeholder="${esc(f.placeholder)}" class="${classes} font-mono" />`;
+      }
+      return `<input id="${id}" type="text" value="${value}" onchange="${change}" placeholder="${esc(f.placeholder)}" class="${classes}" />`;
+    }
+
+    function renderOimPreparation() {
+      ensureOimSelection();
+      const row = state.tracker.find(r => r._uid === state.oim.uid);
+      const picker = `
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5">
+          <div class="flex flex-col lg:flex-row lg:items-end gap-4">
+            <div class="flex-1">
+              <label for="oimRowSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Tracker row to prepare</label>
+              <select id="oimRowSelect" onchange="selectOimRow(this.value)" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                ${state.tracker.map((r, i) => `<option value="${esc(r._uid)}" ${r._uid === state.oim.uid ? 'selected' : ''}>${esc(oimRowLabel(r, i))}</option>`).join('') || '<option value="">No Tracker rows available</option>'}
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="downloadOimExcel()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs">
+                <i data-lucide="download" class="w-4 h-4"></i> Download OIM Excel
+              </button>
+              <button onclick="saveOimNumberToTracker()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold">
+                <i data-lucide="save" class="w-4 h-4"></i> Save OIM # to Tracker
+              </button>
+              <button onclick="resetOimForm()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset from Tracker
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-3">
+            Known Tracker values are prefilled. Everything else is editable. The OIM # stays blank in the workbook unless you enter it — nothing is invented.
+          </p>
+        </section>
+      `;
+
+      if (!row) {
+        return `${picker}
+          <section class="mt-5 bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 shadow-2xs">
+            <i data-lucide="file-spreadsheet" class="w-8 h-8 mx-auto mb-3 text-emerald-500"></i>
+            <p class="text-sm font-semibold text-slate-700">Add a Tracker row to prepare an OIM document.</p>
+          </section>`;
+      }
+
+      const badges = getCommissionMissingBadges(row);
+      const summary = `
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Customer</p>
+            <p class="text-sm font-bold text-slate-900 mt-1 truncate" title="${esc(row.Customer)}">${esc(row.Customer || '—')}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Offer / Ref</p>
+            <p class="text-sm font-mono font-bold text-indigo-700 mt-1 truncate" title="${esc(row.Opportunity || row['RFQ/PR'])}">${esc(row.Opportunity || row['RFQ/PR'] || '—')}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Document numbers</p>
+            <p class="text-[11px] font-mono text-slate-800 mt-1 truncate">PO ${esc(row['PO #'] || '—')} • INV ${esc(row['Invoice #'] || '—')} • OIM ${esc(row['OIM #'] || '—')}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Owner / Account</p>
+            <p class="text-sm font-bold text-slate-900 mt-1">${esc(row['Follow Up'] || 'Unassigned')} <span class="font-normal text-slate-500">/ ${esc(row.Account || '—')}</span></p>
+          </div>
+          <div class="bg-white rounded-2xl border ${badges.length ? 'border-rose-200' : 'border-emerald-200'} p-4 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider ${badges.length ? 'text-rose-600' : 'text-emerald-700'}">Commission gaps</p>
+            <p class="text-xs mt-1 ${badges.length ? 'text-rose-700' : 'text-emerald-700 font-semibold'}">${badges.length ? esc(badges.join(' • ')) : 'No gaps remain'}</p>
+          </div>
+        </section>
+      `;
+
+      const sections = OIM_SECTIONS.map(sec => {
+        const fields = OIM_FIELDS.filter(f => f.section === sec.id);
+        return `
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">${esc(sec.title)}</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">${esc(sec.hint)}</p>
+              </div>
+              <span class="text-[10px] font-mono text-slate-400">${fields.length} cells</span>
+            </div>
+            <div class="p-5 grid grid-cols-1 md:grid-cols-2 ${sec.cols === 3 ? 'xl:grid-cols-3' : ''} gap-4">
+              ${fields.map(f => `
+                <div>
+                  <div class="flex items-baseline justify-between gap-2 mb-1">
+                    <label for="oim_field_${f.key}" class="text-xs font-semibold text-slate-700">${esc(f.label)}</label>
+                    <span class="text-[10px] font-mono text-slate-400">${esc(f.cell)}</span>
+                  </div>
+                  ${oimFieldInput(f)}
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      return `${picker}${summary}<div class="mt-5 space-y-5">${sections}</div>`;
+    }
+
+    function base64ToUint8Array(base64) {
+      const binary = atob(String(base64 || '').replace(/\s/g, ''));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    function xmlEscape(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    }
+
+    function setOimCell(xml, ref, value, numeric = false) {
+      const pattern = new RegExp('<c\\s+r="' + ref + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
+      return xml.replace(pattern, (match, attrs) => {
+        const cleanAttrs = String(attrs || '').replace(/\s+t="[^"]*"/g, '');
+        const raw = String(value ?? '').trim();
+        if (numeric) {
+          const normalized = raw.replace(/,/g, '');
+          if (!normalized || !Number.isFinite(Number(normalized))) return `<c r="${ref}"${cleanAttrs}/>`;
+          return `<c r="${ref}"${cleanAttrs}><v>${Number(normalized)}</v></c>`;
+        }
+        if (!raw) return `<c r="${ref}"${cleanAttrs}/>`;
+        return `<c r="${ref}"${cleanAttrs} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(raw)}</t></is></c>`;
+      });
+    }
+
+    function safeOimFileNamePart(value) {
+      return String(value || '')
+        .replace(/[^a-z0-9\-_ ]+/gi, '')
+        .trim()
+        .replace(/\s+/g, '_')
+        .slice(0, 40) || 'Job';
+    }
+
+    async function downloadOimExcel() {
+      const row = state.tracker.find(r => r._uid === state.oim.uid);
+      if (!row) {
+        showToast('Select a Tracker row first.', 'info');
+        return;
+      }
+      if (typeof JSZip === 'undefined') {
+        showToast('Excel template library is not loaded. Refresh the page and try again.', 'error');
+        return;
+      }
+      try {
+        const zip = await JSZip.loadAsync(base64ToUint8Array(OIM_TEMPLATE_BASE64));
+        const sheetEntry = zip.file('xl/worksheets/sheet1.xml');
+        if (!sheetEntry) throw new Error('Template worksheet is missing.');
+        let sheetXml = await sheetEntry.async('string');
+
+        const form = state.oim.form;
+        sheetXml = setOimCell(sheetXml, 'A3', form.oimNumber ? `(OIM # ${form.oimNumber})` : '(OIM #         )');
+        sheetXml = setOimCell(sheetXml, 'A4', form.mc ? `(M&C / ${form.mc})` : '(   M&C      /         )');
+        OIM_FIELDS.filter(f => !['oimNumber', 'mc'].includes(f.key)).forEach(f => {
+          sheetXml = setOimCell(sheetXml, f.cell, form[f.key] || '', f.type === 'number');
+        });
+        zip.file('xl/worksheets/sheet1.xml', sheetXml);
+
+        const workbookEntry = zip.file('xl/workbook.xml');
+        if (workbookEntry) {
+          let workbookXml = await workbookEntry.async('string');
+          workbookXml = workbookXml
+            .replace(/<x15ac:absPath url="[^"]*"/g, '<x15ac:absPath url=""')
+            .replace(/<calcPr([^>]*)\/>/g, (m, attrs) => `<calcPr${String(attrs).replace(/\s+fullCalcOnLoad="[^"]*"/g, '')} fullCalcOnLoad="1"/>`);
+          zip.file('xl/workbook.xml', workbookXml);
+        }
+
+        const bytes = await zip.generateAsync({
+          type: 'uint8array',
+          compression: 'DEFLATE',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+        const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        const oimNo = String(form.oimNumber || '').trim();
+        const customer = safeOimFileNamePart(row.Customer);
+        const ref = safeOimFileNamePart(row.Opportunity || row['RFQ/PR'] || 'Draft');
+        anchor.href = url;
+        anchor.download = `OIM_${oimNo ? safeOimFileNamePart(oimNo) + '_' : ''}${customer}_${ref}.xlsx`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+        if (oimNo && oimNo !== String(row['OIM #'] || '').trim()) {
+          row['OIM #'] = oimNo;
+          saveDataLocal(true);
+          renderAll();
+        }
+        showToast('OIM workbook downloaded with the original template layout.', 'success');
+      } catch (err) {
+        showToast(`OIM download failed: ${err.message}`, 'error');
+      }
+    }
+
     function renderCommissionGate() {
       const ready = state.tracker.filter(isCommissionReady);
       const blocked = state.tracker.filter(isCommissionBlocked);
@@ -4264,7 +4668,7 @@ Eng. Khaled Mansour, MIDOR`;
 
       const editorRows = state.commissionShowAll
         ? state.tracker
-        : state.tracker.filter(r => r.Status === 'Closed' || EXECUTION_STATUSES.includes(r.Status) || r.Status === 'Service In Progress' || Boolean(r['PO / Invoice No.']));
+        : state.tracker.filter(r => r.Status === 'Closed' || EXECUTION_STATUSES.includes(r.Status) || r.Status === 'Service In Progress' || Boolean(r['PO #']));
 
       const total = state.tracker.length || 1;
       const matrixCols = ['Awaiting Technical Approval', 'Awaiting PO', 'With Vendor', 'Service In Progress', 'Closed'];
@@ -4278,7 +4682,7 @@ Eng. Khaled Mansour, MIDOR`;
               <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
             </div>
             <div class="text-3xl font-extrabold text-emerald-700 mt-2">${ready.length}</div>
-            <p class="text-[11px] text-slate-500 mt-1">Closed + Paid + OIM Completed</p>
+            <p class="text-[11px] text-slate-500 mt-1">Closed + PO # + Invoice # + OIM # + OIM Date</p>
           </div>
 
           <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-2xs">
@@ -4287,7 +4691,7 @@ Eng. Khaled Mansour, MIDOR`;
               <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center"><i data-lucide="alert-octagon" class="w-4 h-4"></i></span>
             </div>
             <div class="text-3xl font-extrabold text-rose-600 mt-2">${blocked.length}</div>
-            <p class="text-[11px] text-slate-500 mt-1">Closed jobs missing PO, Paid, or OIM</p>
+            <p class="text-[11px] text-slate-500 mt-1">Closed jobs missing a document number or date</p>
           </div>
 
           <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-2xs">
@@ -4296,7 +4700,7 @@ Eng. Khaled Mansour, MIDOR`;
               <span class="w-8 h-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center"><i data-lucide="activity" class="w-4 h-4"></i></span>
             </div>
             <div class="text-3xl font-extrabold text-blue-700 mt-2">${inProg.length}</div>
-            <p class="text-[11px] text-slate-500 mt-1">${inProg.filter(r => !r['PO / Invoice No.']).length} missing PO# in Col L</p>
+            <p class="text-[11px] text-slate-500 mt-1">${inProg.filter(r => !String(r['PO #'] || '').trim()).length} missing PO # in Col L</p>
           </div>
 
           <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-2xs">
@@ -4314,7 +4718,7 @@ Eng. Khaled Mansour, MIDOR`;
           <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Fast Inline Commission Gate Editor</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Edit PO#, Invoice Status, OIM Status, and OIM Date inline — then click Push Sheets or Sync All</p>
+              <p class="text-xs text-slate-500 mt-0.5">Edit PO #, Invoice #, OIM #, and OIM Date inline — then click Push Sheets or Sync All</p>
             </div>
             <div class="flex items-center gap-3">
               <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
@@ -4334,9 +4738,9 @@ Eng. Khaled Mansour, MIDOR`;
                   <th class="py-3 px-4">Customer &amp; Job</th>
                   <th class="py-3 px-3">Status</th>
                   <th class="py-3 px-3">Owner / Acct</th>
-                  <th class="py-3 px-3">PO / Invoice No. (L)</th>
-                  <th class="py-3 px-3">Invoice Status (M)</th>
-                  <th class="py-3 px-3">OIM Status (N)</th>
+                  <th class="py-3 px-3">PO # (L)</th>
+                  <th class="py-3 px-3">Invoice # (M)</th>
+                  <th class="py-3 px-3">OIM # (N)</th>
                   <th class="py-3 px-3">OIM Date (O)</th>
                   <th class="py-3 px-4 text-right">Gate State</th>
                 </tr>
@@ -4347,9 +4751,9 @@ Eng. Khaled Mansour, MIDOR`;
                     ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">Ready to Collect</span>'
                     : SHARED_STATUSES.includes(r.Status) && r.Status !== 'Closed'
                       ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px]">${esc(r.Status)}</span>`
-                      : !r['PO / Invoice No.']
-                        ? '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">Missing PO#</span>'
-                        : '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">Pending Inv/OIM</span>';
+                      : !String(r['PO #'] || '').trim()
+                        ? '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">Missing PO #</span>'
+                        : '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">Pending Invoice / OIM</span>';
                   return `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-3 px-4 max-w-[260px]">
@@ -4359,19 +4763,16 @@ Eng. Khaled Mansour, MIDOR`;
                       <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full border text-[11px] ${statusBadgeClass(r.Status)}">${esc(r.Status)}</span></td>
                       <td class="py-3 px-3 text-slate-600">${esc(r['Follow Up'] || 'Unassigned')} / <strong class="text-slate-800">${esc(r.Account)}</strong></td>
                       <td class="py-3 px-3">
-                        <input type="text" value="${esc(r['PO / Invoice No.'])}" onchange="inlineEditTracker('${r._uid}','PO / Invoice No.',this.value)" placeholder="Enter PO#..." class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+                        <input type="text" value="${esc(r['PO #'] || '')}" onchange="inlineEditTracker('${r._uid}','PO #',this.value)" placeholder="Enter PO #..." class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
                       </td>
                       <td class="py-3 px-3">
-                        <select onchange="inlineEditTracker('${r._uid}','Invoice Status',this.value)" class="px-2.5 py-1.5 rounded-lg border text-xs outline-none ${r['Invoice Status'] === 'Paid' ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold' : 'bg-white border-slate-300 text-slate-700'}">
-                          <option value="">(Blank)</option>
-                          ${state.lists.invoiceStatus.map(v => `<option value="${esc(v)}" ${r['Invoice Status'] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-                        </select>
+                        <input type="text" value="${esc(r['Invoice #'] || '')}" onchange="inlineEditTracker('${r._uid}','Invoice #',this.value)" placeholder="Enter invoice #..." class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
                       </td>
                       <td class="py-3 px-3">
-                        <select onchange="inlineEditTracker('${r._uid}','OIM Status',this.value)" class="px-2.5 py-1.5 rounded-lg border text-xs outline-none ${r['OIM Status'] === 'Completed' ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold' : 'bg-white border-slate-300 text-slate-700'}">
-                          <option value="">(Blank)</option>
-                          ${state.lists.oimStatus.map(v => `<option value="${esc(v)}" ${r['OIM Status'] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-                        </select>
+                        <div class="flex flex-col items-start gap-1.5">
+                          <input type="text" value="${esc(r['OIM #'] || '')}" onchange="inlineEditTracker('${r._uid}','OIM #',this.value)" placeholder="Added later..." class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+                          <button onclick="openOimPreparation('${r._uid}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-semibold" title="Prepare OIM document"><i data-lucide="file-spreadsheet" class="w-3 h-3"></i> Prepare OIM</button>
+                        </div>
                       </td>
                       <td class="py-3 px-3">
                         <input type="text" value="${esc(normalizeDateDisplay(r['OIM Date']))}" onchange="inlineEditTracker('${r._uid}','OIM Date',this.value)" placeholder="DD/MM/YYYY" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
@@ -4645,7 +5046,7 @@ Eng. Khaled Mansour, MIDOR`;
                     <div class="col-span-2 sm:col-span-3"><span class="text-slate-400 block text-[10px]">Subject</span><span class="font-medium text-slate-800">${esc(trackerRow.Subject)}</span></div>
                     <div><span class="text-slate-400 block text-[10px]">RFQ/PR / Opp</span><span class="font-mono">${esc(trackerRow['RFQ/PR'] || '—')} / ${esc(trackerRow.Opportunity || '—')}</span></div>
                     <div><span class="text-slate-400 block text-[10px]">F/U Date</span><span class="font-mono">${esc(trackerRow['Follow Up Date'] || '—')}</span></div>
-                    <div><span class="text-slate-400 block text-[10px]">PO / Invoice No.</span><span class="font-mono">${esc(trackerRow['PO / Invoice No.'] || '—')}</span></div>
+                    <div><span class="text-slate-400 block text-[10px]">PO # / Invoice # / OIM #</span><span class="font-mono">${esc([trackerRow['PO #'], trackerRow['Invoice #'], trackerRow['OIM #']].filter(Boolean).join(' / ') || '—')}</span></div>
                     <div class="col-span-2 sm:col-span-3"><span class="text-slate-400 block text-[10px]">Comment</span><span class="text-slate-700">${esc(trackerRow['Follow Up Comment'])}</span></div>
                   </div>
                 ` : ''}
@@ -4988,15 +5389,15 @@ Eng. Khaled Mansour, MIDOR`;
       const todayStr = String(now.getDate()).padStart(2,'0') + '/' + String(now.getMonth()+1).padStart(2,'0') + '/' + now.getFullYear();
       document.getElementById('rec_fuDate').value = r ? r['Follow Up Date'] : todayStr;
       document.getElementById('rec_comment').value = r ? r['Follow Up Comment'] : '';
-      document.getElementById('rec_po').value = r ? r['PO / Invoice No.'] : '';
+      document.getElementById('rec_po').value = r ? r['PO #'] : '';
+      document.getElementById('rec_invoiceNo').value = r ? r['Invoice #'] : '';
+      document.getElementById('rec_oimNo').value = r ? r['OIM #'] : '';
       document.getElementById('rec_oimDate').value = r ? r['OIM Date'] : '';
 
       fillSelect('rec_type', state.lists.type, r ? r.Type : 'Spares');
       fillSelect('rec_account', state.lists.account, r ? r.Account : 'Mark');
       syncRecordStatusOptions(r ? r.Status : SALES_STATUSES[0]);
       fillSelect('rec_followUp', state.lists.followUp, r ? r['Follow Up'] : '');
-      fillSelect('rec_invStatus', state.lists.invoiceStatus, r ? r['Invoice Status'] : '', '(Blank)');
-      fillSelect('rec_oimStatus', state.lists.oimStatus, r ? r['OIM Status'] : '', '(Blank)');
 
       openModal('recordModal');
     }
@@ -5016,9 +5417,9 @@ Eng. Khaled Mansour, MIDOR`;
         'Follow Up Date': document.getElementById('rec_fuDate').value.trim(),
         'Follow Up Comment': document.getElementById('rec_comment').value.trim(),
         'Account': document.getElementById('rec_account').value,
-        'PO / Invoice No.': document.getElementById('rec_po').value.trim(),
-        'Invoice Status': document.getElementById('rec_invStatus').value,
-        'OIM Status': document.getElementById('rec_oimStatus').value,
+        'PO #': document.getElementById('rec_po').value.trim(),
+        'Invoice #': document.getElementById('rec_invoiceNo').value.trim(),
+        'OIM #': document.getElementById('rec_oimNo').value.trim(),
         'OIM Date': document.getElementById('rec_oimDate').value.trim()
       };
 
@@ -5040,21 +5441,16 @@ Eng. Khaled Mansour, MIDOR`;
       if (!r) return;
       document.getElementById('comm_id').value = r._uid;
       document.getElementById('commModalSub').textContent = `${r.Customer} — ${r.Subject || '(No Subject)'}`;
-      document.getElementById('comm_po').value = r['PO / Invoice No.'] || '';
+      document.getElementById('comm_po').value = r['PO #'] || '';
+      document.getElementById('comm_invoiceNo').value = r['Invoice #'] || '';
+      document.getElementById('comm_oimNo').value = r['OIM #'] || '';
       document.getElementById('comm_oimDate').value = r['OIM Date'] || '';
-      fillSelect('comm_inv', state.lists.invoiceStatus, r['Invoice Status'], '(Blank)');
-      fillSelect('comm_oim', state.lists.oimStatus, r['OIM Status'], '(Blank)');
       fillSelect('comm_status', statusOptionsForRow(r), r.Status);
       openModal('commissionModal');
     }
 
-    function quickFillCommissionPaid() {
+    function quickMarkClosed() {
       document.getElementById('comm_status').value = 'Closed';
-      document.getElementById('comm_inv').value = 'Paid';
-      document.getElementById('comm_oim').value = 'Completed';
-      if (!document.getElementById('comm_oimDate').value) {
-        document.getElementById('comm_oimDate').value = '24/11/2026';
-      }
     }
 
     function saveCommissionModal(e) {
@@ -5062,9 +5458,9 @@ Eng. Khaled Mansour, MIDOR`;
       const uid = document.getElementById('comm_id').value;
       const r = state.tracker.find(x => x._uid === uid);
       if (!r) return;
-      r['PO / Invoice No.'] = document.getElementById('comm_po').value.trim();
-      r['Invoice Status'] = document.getElementById('comm_inv').value;
-      r['OIM Status'] = document.getElementById('comm_oim').value;
+      r['PO #'] = document.getElementById('comm_po').value.trim();
+      r['Invoice #'] = document.getElementById('comm_invoiceNo').value.trim();
+      r['OIM #'] = document.getElementById('comm_oimNo').value.trim();
       r['OIM Date'] = document.getElementById('comm_oimDate').value.trim();
       r.Status = document.getElementById('comm_status').value;
       saveDataLocal(true);
@@ -5239,7 +5635,7 @@ Strict Rules:
 - Any date earlier than today is OVERDUE, never "upcoming" or "immediate schedule". State the exact date and how many days past due it is.
 - If the input could belong to two different customers or two different jobs, ask one clarifying question instead of guessing.
 - Never merge two opportunities into one row.
-- Commission Gate: a Closed job is NOT ready for commission payout until PO / Invoice No. is filled, Invoice Status = Paid, and OIM Status = Completed with an OIM Date. Report each missing field separately.
+- Commission Gate: a Closed job is NOT ready for commission payout until PO #, Invoice #, OIM # and OIM Date are all filled. Report each missing field separately. Never invent an OIM #; it is added after the OIM document is prepared.
 - PO Gate: any In Progress order that mentions a PO received / handed to Christen but has no PO# in Col L must be flagged.
 - Spares Upsell: leakage, damaged parts, or recurring positioner/actuator failures justify a linked Spares opportunity.
 - Install Base: one row per physical component (Valve, Actuator, Positioner or Other). Customer is mandatory; Factory, Site and Area_Line are optional sub-groups. Set Component_Type only when the component is explicitly stated. Components are not assumed connected: record links only through the Install Base link editor (Relation + Target_ID and/or Target_Tag/Target_Serial); never infer a connection from prose. Match a service report by Serial_Number first, then Object_Tag. Never invent serial numbers, tags, type codes or service dates.
@@ -5288,9 +5684,9 @@ Today is ${todayISO()}.`;
                   'Follow Up Date': { type: 'STRING' },
                   'Follow Up Comment': { type: 'STRING' },
                   'Account': { type: 'STRING' },
-                  'PO / Invoice No.': { type: 'STRING' },
-                  'Invoice Status': { type: 'STRING' },
-                  'OIM Status': { type: 'STRING' },
+                  'PO #': { type: 'STRING' },
+                  'Invoice #': { type: 'STRING' },
+                  'OIM #': { type: 'STRING' },
                   'OIM Date': { type: 'STRING' }
                 },
                 required: ['Subject', 'Customer', 'Type', 'Status', 'Follow Up', 'Account', 'Follow Up Comment']
