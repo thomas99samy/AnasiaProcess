@@ -1119,7 +1119,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
           <div class="sm:col-span-3">
             <label class="block text-xs font-semibold text-slate-700 mb-1">J: Follow Up Comment</label>
-            <textarea id="rec_comment" rows="2" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+            <textarea id="rec_comment" rows="4" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+            <p class="mt-1 text-[10px] leading-snug text-slate-500">Old comments stay here. Type below them; each new note is saved with today's date.</p>
           </div>
         </div>
 
@@ -5986,6 +5987,30 @@ Eng. Khaled Mansour, MIDOR`;
       fillSelect('rec_status', options, options.includes(current) ? current : options[0]);
     }
 
+    // Keep the full comment history in the existing Follow Up Comment cell.
+    // Earlier undated notes stay untouched; each newly added note is appended with a date.
+    function appendDatedComment(previous, added, dateStr) {
+      const oldText = String(previous || '').replace(/\s+$/, '');
+      const newText = String(added || '').trim();
+      if (!newText) return oldText;
+      const entry = `[${dateStr}] ${newText}`;
+      return oldText ? `${oldText}\n\n${entry}` : entry;
+    }
+
+    function savedCommentWithHistory(uid, typedComment) {
+      const row = uid ? state.tracker.find(x => x._uid === uid) : null;
+      const previous = String((row && row['Follow Up Comment']) || '').trim();
+      const typed = String(typedComment || '').trim();
+      if (!previous) return appendDatedComment('', typed, normalizeDateDisplay(todayISO()));
+      if (typed === previous) return previous;
+      if (typed.startsWith(previous)) {
+        const added = typed.slice(previous.length).trim();
+        return added ? appendDatedComment(previous, added, normalizeDateDisplay(todayISO())) : previous;
+      }
+      // If older text was changed, keep it and log the entire edited version as a new note.
+      return appendDatedComment(previous, typed, normalizeDateDisplay(todayISO()));
+    }
+
     function openRecordModal(uid) {
       const r = uid ? state.tracker.find(x => x._uid === uid) : null;
       document.getElementById('recordModalTitle').textContent = r ? `Edit: ${r.Customer}` : 'Add New Opportunity';
@@ -6025,7 +6050,7 @@ Eng. Khaled Mansour, MIDOR`;
         'Status': document.getElementById('rec_status').value,
         'Follow Up': document.getElementById('rec_followUp').value,
         'Follow Up Date': document.getElementById('rec_fuDate').value.trim(),
-        'Follow Up Comment': document.getElementById('rec_comment').value.trim(),
+        'Follow Up Comment': savedCommentWithHistory(uid, document.getElementById('rec_comment').value),
         'Account': document.getElementById('rec_account').value,
         'PO #': document.getElementById('rec_po').value.trim(),
         'Invoice #': document.getElementById('rec_invoiceNo').value.trim(),
