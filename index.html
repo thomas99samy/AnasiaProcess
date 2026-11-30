@@ -1077,7 +1077,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">E: Type</label>
-            <select id="rec_type" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+            <select id="rec_type" onchange="syncRecordStatusOptions()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">F: Date Acquired</label>
@@ -1443,8 +1443,86 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       'Last_Shutdown', 'Next_Shutdown', 'Status', 'Notes', 'Links'
     ];
 
+    // Status workflow: sales/spares follow RFQ → technical quote → priced quote →
+    // PO → logistics → vendor. Service jobs have their own visit/report flow.
+    // Shared statuses are valid for both flows.
+    const SALES_STATUSES = [
+      'RFQ Received', 'Technical Quote Prep', 'Awaiting Technical Approval',
+      'Priced Quote Prep', 'Awaiting PO', 'PO Received - Logistics', 'With Vendor'
+    ];
+    const SERVICE_STATUSES = [
+      'Service Request', 'Service Quote Sent', 'Awaiting Site Access',
+      'Service Scheduled', 'Service In Progress', 'Service Report Sent', 'Awaiting Completion'
+    ];
+    const SHARED_STATUSES = ['Closed', 'Lost / Cancelled', 'Out of Scope', 'On Hold'];
+    const ALL_STATUSES = [...SALES_STATUSES, ...SERVICE_STATUSES, ...SHARED_STATUSES];
+    const EXECUTION_STATUSES = ['PO Received - Logistics', 'With Vendor'];
+
+    function statusOptionsForType(type) {
+      const base = type === 'Service' ? SERVICE_STATUSES : SALES_STATUSES;
+      return [...base, ...SHARED_STATUSES];
+    }
+
+    function statusOptionsForRow(row) {
+      const opts = statusOptionsForType(row && row.Type);
+      const st = row && row.Status ? String(row.Status) : '';
+      return st && !opts.includes(st) ? [st, ...opts] : opts;
+    }
+
+    // One-time migration from the old generic status vocabulary. Existing rows
+    // keep their meaning while moving into the workflow-specific stages.
+    function migrateTrackerStatus(raw) {
+      const st = String(raw.Status || '').trim();
+      if (!st || ALL_STATUSES.includes(st)) return st;
+      const type = String(raw.Type || '');
+      const note = String(raw['Follow Up Comment'] || '').toLowerCase();
+      const po = String(raw['PO / Invoice No.'] || '').trim();
+      const isService = type === 'Service';
+
+      if (st === 'Closed') return 'Closed';
+      if (st === 'Cancelled') return 'Lost / Cancelled';
+      if (st === 'Out of Scope') return 'Out of Scope';
+      if (st === 'Review') return isService ? 'Service Request' : 'RFQ Received';
+      if (st === 'Proposal') return isService ? 'Service Quote Sent' : (po ? 'PO Received - Logistics' : 'Awaiting PO');
+
+      if (st === 'Flag') {
+        if (isService) return /report|document|sent/i.test(note) ? 'Service Report Sent' : 'Service Quote Sent';
+        if (po) return 'PO Received - Logistics';
+        if (/quotation|quote|discount/i.test(note)) return 'Priced Quote Prep';
+        return 'Awaiting PO';
+      }
+
+      if (st === 'Waiting') {
+        if (isService) {
+          if (/permit|gate pass|access/i.test(note)) return 'Awaiting Site Access';
+          if (/visit|arrange/i.test(note)) return 'Service Scheduled';
+          if (/amount|purchas|\bpo\b/i.test(note)) return 'Awaiting PO';
+          if (/completion|report|document/i.test(note)) return 'Awaiting Completion';
+          if (/install|warehouse|work/i.test(note)) return 'Service In Progress';
+          return 'Service Request';
+        }
+        if (/\bwaiting for (the )?po\b|recived the po|received the po/i.test(note)) return 'Awaiting PO';
+        if (/technical|approval|approv/i.test(note)) return 'Awaiting Technical Approval';
+        if (/discuss|quantit|budgetary/i.test(note)) return 'Technical Quote Prep';
+        if (/quotation|quote|mail|followup|follow up/i.test(note)) return 'Awaiting PO';
+        return 'Awaiting Technical Approval';
+      }
+
+      if (st === 'In Progress') {
+        if (isService) {
+          if (/site visit|visit/i.test(note)) return 'Service Scheduled';
+          if (/completion/i.test(note)) return 'Awaiting Completion';
+          return 'Service In Progress';
+        }
+        if (/recived the po|received the po|after we recived/i.test(note)) return 'Awaiting PO';
+        if (po) return 'PO Received - Logistics';
+        return 'With Vendor';
+      }
+      return st;
+    }
+
     const DEFAULT_LISTS = {
-      status: ['Review', 'Proposal', 'Waiting', 'In Progress', 'Closed', 'Cancelled', 'Flag', 'Out of Scope'],
+      status: ALL_STATUSES.slice(),
       type: ['Spares', 'Service', 'Sales'],
       invoiceStatus: ['Not Invoiced', 'Invoiced', 'Paid'],
       oimStatus: ['Not Started', 'In Progress', 'Completed'],
@@ -1574,6 +1652,9 @@ Eng. Khaled Mansour, MIDOR`;
       TRACKER_HEADERS.forEach(h => {
         obj[h] = raw[h] !== undefined && raw[h] !== null ? String(raw[h]).trim() : '';
       });
+      // Non-sheet marker preserved from the old "Flag" status.
+      obj.Attention = raw.Attention === 'Yes' || raw.Status === 'Flag' ? 'Yes' : (raw.Attention || '');
+      obj.Status = migrateTrackerStatus(obj);
       return obj;
     }
 
@@ -1771,7 +1852,8 @@ Eng. Khaled Mansour, MIDOR`;
         }
         normalizeAllDates();
         if (data.lists) {
-          if (Array.isArray(data.lists.status) && data.lists.status.length) state.lists.status = data.lists.status;
+          // Status vocabulary is app-owned; never let an older sheet payload restore it.
+          state.lists.status = ALL_STATUSES.slice();
           if (Array.isArray(data.lists.type) && data.lists.type.length) state.lists.type = data.lists.type;
           if (Array.isArray(data.lists.invoiceStatus) && data.lists.invoiceStatus.length) state.lists.invoiceStatus = data.lists.invoiceStatus;
           if (Array.isArray(data.lists.oimStatus) && data.lists.oimStatus.length) state.lists.oimStatus = data.lists.oimStatus;
@@ -1894,7 +1976,7 @@ Eng. Khaled Mansour, MIDOR`;
         ['COMMISSION READINESS SUMMARY', 'Count'],
         ['Ready to Collect (Closed + Paid + OIM Completed)', { t: 'n', f: 'COUNTIFS(Tracker!$G$2:$G$200,"Closed",Tracker!$M$2:$M$200,"Paid",Tracker!$N$2:$N$200,"Completed")' }],
         ['Closed Jobs Missing Invoice/OIM', { t: 'n', f: 'COUNTIF(Tracker!$G$2:$G$200,"Closed")-B2' }],
-        ['In Progress Missing PO#', { t: 'n', f: 'COUNTIFS(Tracker!$G$2:$G$200,"In Progress",Tracker!$L$2:$L$200,"")' }],
+        ['With Vendor / Logistics Missing PO#', { t: 'n', f: 'COUNTIFS(Tracker!$G$2:$G$200,"With Vendor",Tracker!$L$2:$L$200,"")+COUNTIFS(Tracker!$G$2:$G$200,"PO Received - Logistics",Tracker!$L$2:$L$200,"")' }],
         ['Total Logged Opportunities', { t: 'n', f: 'COUNTA(Tracker!$D$2:$D$200)' }],
         [],
         ['PIPELINE BY STATUS', 'Count'],
@@ -1904,14 +1986,14 @@ Eng. Khaled Mansour, MIDOR`;
         ['BREAKDOWN BY TYPE', 'Count'],
         ...state.lists.type.map(tp => [tp, { t: 'n', f: `COUNTIF(Tracker!$E$2:$E$200,"${tp}")` }]),
         [],
-        ['PIPELINE BY ACCOUNT OWNER', 'Total', 'Flag', 'In Progress', 'Proposal', 'Waiting', 'Closed'],
+        ['PIPELINE BY ACCOUNT OWNER', 'Total', 'Awaiting Technical Approval', 'Awaiting PO', 'With Vendor', 'Service In Progress', 'Closed'],
         ...state.lists.account.map(acc => [
           acc,
           { t: 'n', f: `COUNTIF(Tracker!$K$2:$K$200,"${acc}")` },
-          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"Flag")` },
-          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"In Progress")` },
-          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"Proposal")` },
-          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"Waiting")` },
+          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"Awaiting Technical Approval")` },
+          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"Awaiting PO")` },
+          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"With Vendor")` },
+          { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"Service In Progress")` },
           { t: 'n', f: `COUNTIFS(Tracker!$K$2:$K$200,"${acc}",Tracker!$G$2:$G$200,"Closed")` }
         ])
       ];
@@ -2192,8 +2274,17 @@ Eng. Khaled Mansour, MIDOR`;
     // =========================================================================
     // 5. HYGIENE SCANNER, DATE LOGIC & COMMISSION ENGINE
     // =========================================================================
+    // Closed, lost, out-of-scope and on-hold rows are not active priorities.
     function isActiveStatus(st) {
-      return !['Closed', 'Cancelled', 'Out of Scope'].includes(st);
+      return !SHARED_STATUSES.includes(st);
+    }
+
+    function needsAttention(r) {
+      if (!r || !isActiveStatus(r.Status)) return false;
+      if (r.Attention === 'Yes') return true;
+      const note = String(r['Follow Up Comment'] || '').toLowerCase();
+      if (/urgent|need to follow|follow up|need to contact|need to respond|need to proceed/i.test(note)) return true;
+      return isCommissionGap(r);
     }
 
     function isCommissionReady(r) {
@@ -2205,9 +2296,9 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
     function isCommissionGap(r) {
-      if (r.Status === 'Cancelled' || r.Status === 'Out of Scope') return false;
+      if (['Lost / Cancelled', 'Out of Scope', 'On Hold'].includes(r.Status)) return false;
       if (isCommissionBlocked(r)) return true;
-      if (r.Status === 'In Progress' && !r['PO / Invoice No.']) return true;
+      if (EXECUTION_STATUSES.includes(r.Status) && !r['PO / Invoice No.']) return true;
       return false;
     }
 
@@ -2444,16 +2535,49 @@ Eng. Khaled Mansour, MIDOR`;
 
     function statusBadgeClass(st) {
       const m = {
-        'Flag': 'bg-red-50 text-red-700 border-red-200 font-bold',
-        'In Progress': 'bg-blue-50 text-blue-700 border-blue-200 font-semibold',
-        'Waiting': 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
-        'Proposal': 'bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold',
+        'RFQ Received': 'bg-slate-100 text-slate-700 border-slate-300 font-semibold',
+        'Technical Quote Prep': 'bg-slate-100 text-slate-700 border-slate-300 font-semibold',
+        'Awaiting Technical Approval': 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
+        'Priced Quote Prep': 'bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold',
+        'Awaiting PO': 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
+        'PO Received - Logistics': 'bg-cyan-50 text-cyan-800 border-cyan-200 font-semibold',
+        'With Vendor': 'bg-blue-50 text-blue-700 border-blue-200 font-semibold',
+        'Service Request': 'bg-slate-100 text-slate-700 border-slate-300 font-semibold',
+        'Service Quote Sent': 'bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold',
+        'Awaiting Site Access': 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
+        'Service Scheduled': 'bg-sky-50 text-sky-800 border-sky-200 font-semibold',
+        'Service In Progress': 'bg-blue-50 text-blue-700 border-blue-200 font-semibold',
+        'Service Report Sent': 'bg-teal-50 text-teal-800 border-teal-200 font-semibold',
+        'Awaiting Completion': 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
         'Closed': 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold',
-        'Review': 'bg-slate-100 text-slate-700 border-slate-300 font-semibold',
-        'Cancelled': 'bg-gray-100 text-gray-500 border-gray-300',
-        'Out of Scope': 'bg-neutral-100 text-neutral-600 border-neutral-300'
+        'Lost / Cancelled': 'bg-gray-100 text-gray-500 border-gray-300',
+        'Out of Scope': 'bg-neutral-100 text-neutral-600 border-neutral-300',
+        'On Hold': 'bg-slate-100 text-slate-500 border-slate-300'
       };
       return m[st] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    function statusBarClass(st) {
+      if (st === 'Closed') return 'bg-emerald-500';
+      if (SHARED_STATUSES.includes(st)) return 'bg-slate-400';
+      if (/Awaiting/.test(st)) return 'bg-amber-500';
+      if (/Prep|Quote Sent/.test(st)) return 'bg-indigo-500';
+      if (/Logistics|Vendor|Service In Progress|Scheduled/.test(st)) return 'bg-blue-500';
+      return 'bg-slate-400';
+    }
+
+    function statusInlineLabel(st) {
+      const m = {
+        'Awaiting Technical Approval': 'Awaiting Tech Approval',
+        'PO Received - Logistics': 'PO Received',
+        'Technical Quote Prep': 'Tech Quote Prep',
+        'Priced Quote Prep': 'Priced Quote',
+        'Service Quote Sent': 'Service Quote',
+        'Service Report Sent': 'Report Sent',
+        'Awaiting Completion': 'Awaiting Closeout',
+        'Lost / Cancelled': 'Lost / Cancelled'
+      };
+      return m[st] || st;
     }
 
     function typeBadgeClass(tp) {
@@ -2734,7 +2858,7 @@ Eng. Khaled Mansour, MIDOR`;
 
     function renderCommandCenter() {
       const activeJobs = state.tracker.filter(r => isActiveStatus(r.Status));
-      const flagged = state.tracker.filter(r => r.Status === 'Flag');
+      const flagged = state.tracker.filter(needsAttention);
       const commGaps = state.tracker
         .filter(isCommissionGap)
         .sort((a, b) => (a.Status === 'Closed' ? -1 : 1) - (b.Status === 'Closed' ? -1 : 1));
@@ -2765,8 +2889,8 @@ Eng. Khaled Mansour, MIDOR`;
 
           <div onclick="jumpToFilteredPipeline('flagged')" class="cursor-pointer bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs hover:border-red-400 transition-all">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-500">Flagged Urgent</span>
-              <span class="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center"><i data-lucide="flag" class="w-4 h-4"></i></span>
+              <span class="text-xs font-semibold text-slate-500">Needs Attention</span>
+              <span class="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
             </div>
             <div class="mt-2 flex items-baseline gap-2">
               <span class="text-2xl font-extrabold text-red-600">${flagged.length}</span>
@@ -3011,7 +3135,7 @@ Eng. Khaled Mansour, MIDOR`;
         }
         const chip = state.filters.chip;
         if (chip === 'assigned' && !(r['Follow Up'] || '').trim()) return false;
-        if (chip === 'flagged' && r.Status !== 'Flag') return false;
+        if (chip === 'flagged' && !needsAttention(r)) return false;
         if (chip === 'commission' && !isCommissionGap(r)) return false;
         if (chip === 'unassigned' && (!isActiveStatus(r.Status) || (r['Follow Up'] && r['Follow Up'].trim() !== ''))) return false;
         if (chip === 'spares' && r.Type !== 'Spares') return false;
@@ -3048,12 +3172,23 @@ Eng. Khaled Mansour, MIDOR`;
       renderAll();
     }
 
+    function statusFilterOptionsHtml() {
+      const opt = s => `<option value="${esc(s)}" ${state.filters.status === s ? 'selected' : ''}>${esc(s)}</option>`;
+      const sales = SALES_STATUSES.filter(s => !SHARED_STATUSES.includes(s)).map(opt).join('');
+      const service = SERVICE_STATUSES.filter(s => !SHARED_STATUSES.includes(s)).map(opt).join('');
+      const shared = SHARED_STATUSES.map(opt).join('');
+      return `<option value="All" ${state.filters.status === 'All' ? 'selected' : ''}>Status: All</option>`
+        + `<optgroup label="Sales / Spares">${sales}</optgroup>`
+        + `<optgroup label="Service">${service}</optgroup>`
+        + `<optgroup label="Shared">${shared}</optgroup>`;
+    }
+
     function renderPipelineTracker() {
       const rows = getFilteredTracker();
       const chips = [
         ['all', 'All', state.tracker.length],
         ['assigned', 'Assigned', state.tracker.filter(r => (r['Follow Up'] || '').trim()).length],
-        ['flagged', 'Flagged', state.tracker.filter(r => r.Status === 'Flag').length],
+        ['flagged', 'Needs Attention', state.tracker.filter(needsAttention).length],
         ['commission', 'Commission Gaps', state.tracker.filter(isCommissionGap).length],
         ['unassigned', 'Unassigned', state.tracker.filter(r => isActiveStatus(r.Status) && !r['Follow Up']).length],
         ['spares', 'Spares', state.tracker.filter(r => r.Type === 'Spares').length],
@@ -3071,8 +3206,7 @@ Eng. Khaled Mansour, MIDOR`;
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <select onchange="state.filters.status=this.value; renderAll();" class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white outline-none">
-                  <option value="All" ${state.filters.status === 'All' ? 'selected' : ''}>Status: All</option>
-                  ${state.lists.status.map(s => `<option value="${esc(s)}" ${state.filters.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+                  ${statusFilterOptionsHtml()}
                 </select>
                 <select onchange="state.filters.account=this.value; renderAll();" class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white outline-none">
                   <option value="All" ${state.filters.account === 'All' ? 'selected' : ''}>Account: All</option>
@@ -3162,8 +3296,8 @@ Eng. Khaled Mansour, MIDOR`;
                       <td class="py-3 px-2"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ${typeBadgeClass(r.Type)}">${esc(r.Type)}</span></td>
                       <td class="py-3 px-2 font-mono text-[11px] text-slate-500 whitespace-nowrap">${esc(normalizeDateDisplay(r['Date Acquired']) || '—')}</td>
                       <td class="py-3 px-2">
-                        <select onchange="inlineEditTracker('${r._uid}','Status',this.value)" class="px-2 py-1 rounded-lg border text-[11px] cursor-pointer outline-none ${statusBadgeClass(r.Status)}">
-                          ${state.lists.status.map(s => `<option value="${esc(s)}" ${r.Status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+                        <select onchange="inlineEditTracker('${r._uid}','Status',this.value)" title="${esc(r.Status)}" class="max-w-[150px] px-2 py-1 rounded-lg border text-[11px] cursor-pointer outline-none ${statusBadgeClass(r.Status)}">
+                          ${statusOptionsForRow(r).map(s => `<option value="${esc(s)}" ${r.Status === s ? 'selected' : ''}>${esc(statusInlineLabel(s))}</option>`).join('')}
                         </select>
                       </td>
                       <td class="py-3 px-2">
@@ -4090,18 +4224,50 @@ Eng. Khaled Mansour, MIDOR`;
     // =========================================================================
     // 10. TAB 3: COMMISSION GATE & SUMMARY
     // =========================================================================
+    function statusSummaryGroupsHtml() {
+      const groups = [
+        ['Sales / Spares flow', SALES_STATUSES],
+        ['Service flow', SERVICE_STATUSES],
+        ['Shared / Closed', SHARED_STATUSES]
+      ];
+      const html = groups.map(([label, list]) => {
+        const items = list.map(st => {
+          const cnt = state.tracker.filter(r => r.Status === st).length;
+          if (!cnt) return '';
+          return `
+            <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70" title="${esc(st)}">
+              <span class="flex items-center gap-1.5 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0 ${statusBarClass(st)}"></span>
+                <span class="text-[11px] font-medium text-slate-700 truncate">${esc(st)}</span>
+              </span>
+              <span class="text-[11px] font-bold text-slate-900">${cnt}</span>
+            </div>`;
+        }).filter(Boolean).join('');
+        return items
+          ? `<div>
+               <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">${label}</div>
+               <div class="grid grid-cols-2 gap-1.5">${items}</div>
+             </div>`
+          : '';
+      }).join('');
+      return html || '<p class="text-xs text-slate-400">No statuses in use yet.</p>';
+    }
+
     function renderCommissionGate() {
       const ready = state.tracker.filter(isCommissionReady);
       const blocked = state.tracker.filter(isCommissionBlocked);
-      const inProg = state.tracker.filter(r => r.Status === 'In Progress');
-      const propWait = state.tracker.filter(r => r.Status === 'Proposal' || r.Status === 'Waiting' || r.Status === 'Flag');
+      const inProg = state.tracker.filter(r => EXECUTION_STATUSES.includes(r.Status) || r.Status === 'Service In Progress');
+      const propWait = state.tracker.filter(r => [
+        'Technical Quote Prep', 'Awaiting Technical Approval', 'Priced Quote Prep', 'Awaiting PO',
+        'Service Quote Sent', 'Awaiting Site Access', 'Service Scheduled', 'Service Report Sent', 'Awaiting Completion'
+      ].includes(r.Status));
 
       const editorRows = state.commissionShowAll
         ? state.tracker
-        : state.tracker.filter(r => r.Status === 'Closed' || r.Status === 'In Progress' || Boolean(r['PO / Invoice No.']));
+        : state.tracker.filter(r => r.Status === 'Closed' || EXECUTION_STATUSES.includes(r.Status) || r.Status === 'Service In Progress' || Boolean(r['PO / Invoice No.']));
 
       const total = state.tracker.length || 1;
-      const matrixCols = ['Flag', 'In Progress', 'Proposal', 'Waiting', 'Closed', 'Out of Scope'];
+      const matrixCols = ['Awaiting Technical Approval', 'Awaiting PO', 'With Vendor', 'Service In Progress', 'Closed'];
 
       return `
         <!-- 4 Commission Readiness Metric Cards -->
@@ -4126,7 +4292,7 @@ Eng. Khaled Mansour, MIDOR`;
 
           <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-2xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-blue-700">3. In Progress / Execution</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-blue-700">3. With Vendor / Logistics</span>
               <span class="w-8 h-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center"><i data-lucide="activity" class="w-4 h-4"></i></span>
             </div>
             <div class="text-3xl font-extrabold text-blue-700 mt-2">${inProg.length}</div>
@@ -4135,11 +4301,11 @@ Eng. Khaled Mansour, MIDOR`;
 
           <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-2xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">4. Proposal &amp; Waiting</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">4. Quotes &amp; Waiting</span>
               <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center"><i data-lucide="hourglass" class="w-4 h-4"></i></span>
             </div>
             <div class="text-3xl font-extrabold text-indigo-700 mt-2">${propWait.length}</div>
-            <p class="text-[11px] text-slate-500 mt-1">Near-term pipeline (incl. Flag)</p>
+            <p class="text-[11px] text-slate-500 mt-1">Awaiting approval, PO or completion</p>
           </div>
         </section>
 
@@ -4179,8 +4345,8 @@ Eng. Khaled Mansour, MIDOR`;
                 ${editorRows.map(r => {
                   const statePill = isCommissionReady(r)
                     ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">Ready to Collect</span>'
-                    : r.Status === 'Out of Scope'
-                      ? '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px]">Out of Scope</span>'
+                    : SHARED_STATUSES.includes(r.Status) && r.Status !== 'Closed'
+                      ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold text-[11px]">${esc(r.Status)}</span>`
                       : !r['PO / Invoice No.']
                         ? '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">Missing PO#</span>'
                         : '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">Pending Inv/OIM</span>';
@@ -4222,23 +4388,14 @@ Eng. Khaled Mansour, MIDOR`;
         <!-- Summary Tab Mirror: Pipeline by Status, Type, Account Owner -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
-            <h3 class="text-sm font-bold text-slate-900">Pipeline by Status</h3>
-            <div class="space-y-2.5">
-              ${state.lists.status.map(st => {
-                const cnt = state.tracker.filter(r => r.Status === st).length;
-                const pct = Math.round((cnt / total) * 100);
-                const bar = st === 'Flag' ? 'bg-red-500' : st === 'Closed' ? 'bg-emerald-500' : st === 'In Progress' ? 'bg-blue-500' : st === 'Proposal' ? 'bg-indigo-500' : st === 'Waiting' ? 'bg-amber-500' : 'bg-slate-400';
-                return `
-                  <div>
-                    <div class="flex justify-between text-xs mb-1">
-                      <span class="font-medium text-slate-700">${esc(st)}</span>
-                      <span class="font-bold text-slate-900">${cnt} <span class="font-normal text-slate-400">(${pct}%)</span></span>
-                    </div>
-                    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${bar}" style="width:${pct}%"></div></div>
-                  </div>
-                `;
-              }).join('')}
+            <div class="flex items-baseline justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Pipeline by Status</h3>
+              <span class="text-[10px] font-semibold text-slate-400">${state.tracker.filter(r => r.Status).length} in use</span>
             </div>
+            <div class="space-y-3">
+              ${statusSummaryGroupsHtml()}
+            </div>
+            <p class="text-[10px] text-slate-400">Zero-count stages are hidden here but remain available in the Status filter.</p>
           </div>
 
           <div class="lg:col-span-7 space-y-5">
@@ -4809,6 +4966,15 @@ Eng. Khaled Mansour, MIDOR`;
       try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {}
     }
 
+    function syncRecordStatusOptions(preferred) {
+      const typeEl = document.getElementById('rec_type');
+      const statusEl = document.getElementById('rec_status');
+      if (!typeEl || !statusEl) return;
+      const current = preferred || statusEl.value;
+      const options = statusOptionsForType(typeEl.value);
+      fillSelect('rec_status', options, options.includes(current) ? current : options[0]);
+    }
+
     function openRecordModal(uid) {
       const r = uid ? state.tracker.find(x => x._uid === uid) : null;
       document.getElementById('recordModalTitle').textContent = r ? `Edit: ${r.Customer}` : 'Add New Opportunity';
@@ -4827,7 +4993,7 @@ Eng. Khaled Mansour, MIDOR`;
 
       fillSelect('rec_type', state.lists.type, r ? r.Type : 'Spares');
       fillSelect('rec_account', state.lists.account, r ? r.Account : 'Mark');
-      fillSelect('rec_status', state.lists.status, r ? r.Status : 'Review');
+      syncRecordStatusOptions(r ? r.Status : SALES_STATUSES[0]);
       fillSelect('rec_followUp', state.lists.followUp, r ? r['Follow Up'] : '');
       fillSelect('rec_invStatus', state.lists.invoiceStatus, r ? r['Invoice Status'] : '', '(Blank)');
       fillSelect('rec_oimStatus', state.lists.oimStatus, r ? r['OIM Status'] : '', '(Blank)');
@@ -4878,7 +5044,7 @@ Eng. Khaled Mansour, MIDOR`;
       document.getElementById('comm_oimDate').value = r['OIM Date'] || '';
       fillSelect('comm_inv', state.lists.invoiceStatus, r['Invoice Status'], '(Blank)');
       fillSelect('comm_oim', state.lists.oimStatus, r['OIM Status'], '(Blank)');
-      fillSelect('comm_status', state.lists.status, r.Status);
+      fillSelect('comm_status', statusOptionsForRow(r), r.Status);
       openModal('commissionModal');
     }
 
