@@ -8,7 +8,7 @@ pipeline, commission gates, event memory, and an AI "Second Brain" powered by th
 - Production: https://anasiaprocess.vercel.app (protected by Vercel Authentication)
 - Preview deployments: protected by Vercel Authentication
 - Vercel project: `anasiaprocess`
-- Deployed from commit `a7bbafc` (`Add reusable CRM contacts for OIM preparation`); local `index.html` includes the Version E Install Base UI and CRM Contacts.
+- Deployed from the latest full-sync release; local `index.html` includes the Version E Install Base UI, CRM Contacts, and Google Sheets sync for all app tables.
 
 ## Fallback
 
