@@ -867,34 +867,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     <!-- Deep Navy Left Sidebar (#0F172A) -->
     <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-[#0F172A] text-slate-200 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 border-r border-slate-800">
       <div class="overflow-y-auto">
-        <!-- Brand Header -->
-        <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700/80 flex items-center justify-center p-1.5 shadow-md shadow-slate-950/40 shrink-0">
-              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADsAAAA0CAYAAAA0c0BmAAADD0lEQVR42uVaPW8TQRB9exZSkCKIjRTzJbkBiYKPBjckgoLG/AGKK5HS0V5aahyJAtM6PyB1JJBoMEJOYZrEDS06O8hGcYwuVCgamrno7MT4cje7tzYjWZbsu9t9+2bmzc6ewhxYrd3Nv7x7/RKAZQBX+OfC+HVqRoDcAnAbwA0AdwAUATwAsARgMe6zrAHb2B8uPL52+R6DegrgPgNblBojM7BEVAKwEgH2EPNitXY3T0QuEdWJyKcMTBlg7zl/5oe5MQY9ImqRZaYEWSwDeAXgiWRSSWFHAL4B2ANwAOCnBEg3YxZ9zgMez6VUa3fz0vGYFchtBlYRB3UGyIphkD4RVY2Ai2ZWXlVTAD3OA8YLANeQNtaJqNzsDXKZlHA8AZ0WMIslAJAGyhgqROSdeUGzN8ixXrY0u6orGYcMrMSLd6pS+1d8+jqZlAIZYa46bc6TGPU1ykZZwl2JqBwH4ESwGl03ICIvLcAIi4lUYXy1qppis2yDvo+7hQ63Ldmi7yexqsF962mTkLS+62K13tgfLqSMTfGQCsHWbQHKSVJLWRqClXLhlgCj2urvcIBAKOumTUZaS1Nn7+D3RaHOwppS6nuaZATghc5a3xF6zqZS6kPKxtxrU1u4NG4cCEhMlQxYOFiapOAJFA1G+sihGzcSzrWz0z98k9KxVgDcNOHBIdithPe/fVQsHCcdnDcGrqlmhAMAnEU3E/Rlt9IM/ufYucCnceYPms4ZO9tCYxqzE+lhdtfOU/AIrPGySUJHdJa1ciPmvZ9m7RzqVFGhlFqPAfjo849fbYHx+1aswhSh9wXzRGA8ZicwvD7h710JsDv9ww6AYWZuPAZ4A8AzAB0dg7NG71oBNpK0VhPocFx7Z10m4z5VhbW4JfVczX1qmnoiEAO0K5wMPSvB6jBT7Frz0hcRVQC8n4VOhYQMfdSYBO0z3cek1r2oyf2oLzo29I5tYHn3taqjkHFsdOcI4K//WwyHB87B3MVsjHgO3xYvYPRl6yKAq3zpEn+PNP/VLDIePcGf1vBr9gY57nXhL49KzcUeRXp3AAAAAElFTkSuQmCC" alt="Anasia" class="w-full h-full object-contain" />
-            </div>
-            <div class="min-w-0">
-              <h1 class="text-sm font-extrabold text-white tracking-tight leading-none">Anasia</h1>
-              <p class="text-[11px] font-semibold text-cyan-400 leading-tight mt-0.5">Process Automation</p>
-            </div>
-          </div>
-          <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0" aria-label="Close menu">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
-
-        <!-- Role Context Badge -->
-        <div class="px-4 pt-4 pb-2">
-          <div class="bg-slate-800/75 border border-slate-700/70 rounded-xl px-3 py-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] uppercase tracking-wider font-bold text-emerald-400">Dual-Role Cockpit</span>
-              <span class="text-[10px] font-mono text-slate-400">Live Sync</span>
-            </div>
-            <p class="text-xs text-slate-100 font-medium leading-snug mt-1">Service Sales (Spares) &amp; Field Service Jobs</p>
-            <p class="text-[10px] text-slate-400 mt-1">Valmet • Neles • Jamesbury • EBRO • MAPAG</p>
-          </div>
-        </div>
-
         <!-- Primary Navigation -->
         <nav class="px-3 py-2 space-y-1" aria-label="Main Navigation">
           <button onclick="switchTab('command')" data-nav="command" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
@@ -951,6 +923,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <button onclick="requestResetSnapshot()" class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors">
           <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
           <span>Reset to Preloaded Snapshot</span>
+        </button>
+
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors">
+          <i data-lucide="x" class="w-3 h-3"></i>
+          <span>Close menu</span>
         </button>
       </div>
     </aside>
