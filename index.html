@@ -5166,7 +5166,8 @@ Eng. Khaled Mansour, MIDOR`;
           let extractedText = '';
           try {
             if (window.pdfjsLib) {
-              const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+              const pdfBuffer = arrayBuffer.slice(0);
+              const pdf = await window.pdfjsLib.getDocument({ data: pdfBuffer }).promise;
               const pages = [];
               for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
                 const page = await pdf.getPage(pageNum);
