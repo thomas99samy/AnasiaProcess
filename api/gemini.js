@@ -4,7 +4,7 @@
 
 const MODEL_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const DEFAULT_MODEL = "gemini-3-flash-preview";
-const MAX_BODY_BYTES = 256 * 1024;
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 function fail(res, status, message) {
   res.setHeader("Cache-Control", "no-store");
