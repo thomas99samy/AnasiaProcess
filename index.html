@@ -1711,7 +1711,13 @@ Eng. Khaled Mansour, MIDOR`;
       installOpenGroups: {},
       eventFilter: 'All',
       commissionShowAll: false,
-      oim: { uid: '', form: {} },
+      oim: {
+        uid: '',
+        form: {},
+        documents: { quotation: null, po: null },
+        extraction: { loading: false, baseline: null, recorded: false, message: '' },
+        learningExamples: []
+      },
       // Settings & Dual-Sync State
       cfg: {
         sheetsEndpointUrl: DEFAULT_SHEETS_ENDPOINT,
@@ -1918,6 +1924,22 @@ Eng. Khaled Mansour, MIDOR`;
       });
     }
 
+    function loadOimLearningExamples() {
+      try {
+        const raw = localStorage.getItem('thomas_sb_oim_learning_v1');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveOimLearningExamples() {
+      try {
+        localStorage.setItem('thomas_sb_oim_learning_v1', JSON.stringify((state.oim.learningExamples || []).slice(0, 5)));
+      } catch (_) {}
+    }
+
     function loadPersisted() {
       try {
         const cfgRaw = localStorage.getItem(STORAGE_CFG_KEY);
@@ -1963,6 +1985,7 @@ Eng. Khaled Mansour, MIDOR`;
           state.trackerComments = Array.isArray(d.trackerComments)
             ? d.trackerComments.map(normalizeCommentEntry)
             : [];
+          state.oim.learningExamples = loadOimLearningExamples();
           return;
         }
       } catch (e) {
@@ -1975,6 +1998,7 @@ Eng. Khaled Mansour, MIDOR`;
       state.oimForms = [];
       state.chatHistory = [];
       state.trackerComments = [];
+      state.oim.learningExamples = loadOimLearningExamples();
       normalizeAllDates();
     }
 
@@ -5005,6 +5029,7 @@ Eng. Khaled Mansour, MIDOR`;
       normalized._rowNum = existing ? existing._rowNum : null;
       if (existing) state.oimForms[state.oimForms.indexOf(existing)] = normalized;
       else state.oimForms.push(normalized);
+      recordOimLearningIfNeeded();
       saveDataLocal(true);
       return true;
     }
@@ -5025,6 +5050,8 @@ Eng. Khaled Mansour, MIDOR`;
       if (!row) return;
       state.oim.uid = uid;
       state.oim.form = loadOimFormForRow(row);
+      state.oim.documents = { quotation: null, po: null };
+      state.oim.extraction = { loading: false, baseline: null, recorded: false, message: '' };
       renderAll();
     }
 
@@ -5033,6 +5060,8 @@ Eng. Khaled Mansour, MIDOR`;
       if (!row) return;
       state.oim.uid = uid;
       state.oim.form = loadOimFormForRow(row);
+      state.oim.documents = { quotation: null, po: null };
+      state.oim.extraction = { loading: false, baseline: null, recorded: false, message: '' };
       state.activeTab = 'oim';
       renderAll();
       const picker = document.getElementById('oimRowSelect');
@@ -5101,6 +5130,261 @@ Eng. Khaled Mansour, MIDOR`;
         return `<input id="${id}" type="number" step="any" min="0" value="${value}" onchange="${change}" placeholder="${esc(f.placeholder)}" class="${classes} font-mono" />`;
       }
       return `<input id="${id}" type="text" value="${value}" onchange="${change}" placeholder="${esc(f.placeholder)}" class="${classes}" />`;
+    }
+
+    function lastDayCurrentMonthDisplay() {
+      const d = new Date();
+      return normalizeDateDisplay(new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10));
+    }
+
+    function oimDocumentLabel(type) {
+      return type === 'quotation' ? 'Quotation' : 'PO';
+    }
+
+    function handleOimDocumentUpload(type, input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      if (file.size > 180000) {
+        showToast(`${oimDocumentLabel(type)} is too large for AI extraction (max 180 KB).`, 'error');
+        input.value = '';
+        return;
+      }
+
+      const finish = (doc) => {
+        state.oim.documents[type] = doc;
+        state.oim.extraction.message = `${oimDocumentLabel(type)} loaded: ${doc.name}`;
+        renderAll();
+        showToast(`${oimDocumentLabel(type)} loaded.`, 'success');
+      };
+
+      const name = String(file.name || '').toLowerCase();
+      if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          const base64 = dataUrl.split(',')[1] || '';
+          if (!base64) {
+            showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
+            return;
+          }
+          finish({ name: file.name, mimeType: 'application/pdf', base64, size: file.size });
+        };
+        reader.onerror = () => showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      if (/\.(xlsx|xls)$/i.test(name)) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const workbook = XLSX.read(reader.result, { type: 'array' });
+            const firstSheet = workbook.SheetNames && workbook.SheetNames[0];
+            const csv = firstSheet ? XLSX.utils.sheet_to_csv(workbook.Sheets[firstSheet]) : '';
+            finish({ name: file.name, mimeType: 'text/plain', text: csv, size: file.size });
+          } catch (err) {
+            showToast(`Could not parse ${oimDocumentLabel(type)}: ${err.message}`, 'error');
+          }
+        };
+        reader.onerror = () => showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
+        reader.readAsArrayBuffer(file);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => finish({ name: file.name, mimeType: file.type || 'text/plain', text: String(reader.result || ''), size: file.size });
+      reader.onerror = () => showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
+      reader.readAsText(file);
+    }
+
+    function clearOimDocument(type) {
+      if (state.oim.documents) state.oim.documents[type] = null;
+      state.oim.extraction.message = '';
+      renderAll();
+    }
+
+    function formatOimLearningExamples() {
+      const examples = Array.isArray(state.oim.learningExamples) ? state.oim.learningExamples.slice(0, 3) : [];
+      if (!examples.length) return 'No prior corrections yet.';
+      return examples.map((ex, idx) => {
+        const extracted = ex.extracted && typeof ex.extracted === 'object' ? ex.extracted : {};
+        const corrected = ex.corrected && typeof ex.corrected === 'object' ? ex.corrected : {};
+        const changes = Object.keys(corrected).filter(k => String(corrected[k] || '') !== String(extracted[k] || ''));
+        const changeText = changes.map(k => `${k}: "${extracted[k] || ''}" -> "${corrected[k] || ''}"`).join('; ');
+        return `Example ${idx + 1} corrections: ${changeText || 'none'}`;
+      }).join('\\n');
+    }
+
+    function applyOimExtraction(extracted) {
+      const form = state.oim.form;
+      if (!form || !extracted || typeof extracted !== 'object') return;
+      const allowed = new Set(OIM_FIELDS.map(f => f.key));
+      OIM_FIELDS.forEach(f => {
+        const value = extracted[f.key];
+        if (value === undefined || value === null) return;
+        const text = String(value).trim();
+        if (text) form[f.key] = text;
+      });
+      // Common aliases returned by the model.
+      Object.keys(extracted).forEach(key => {
+        if (allowed.has(key) || !form.hasOwnProperty(key)) return;
+        const text = String(extracted[key] || '').trim();
+        if (text) form[key] = text;
+      });
+
+      if (!String(form.date || '').trim()) form.date = lastDayCurrentMonthDisplay();
+      const currency = String(form.currency || '').toUpperCase();
+      const isEgp = /EGP|EGYPTIAN/i.test(currency);
+      if (!isEgp && !String(form.poDate || '').trim()) form.poDate = String(form.date || '').trim() || lastDayCurrentMonthDisplay();
+      if (isEgp) form.euroRate = '';
+
+      saveCurrentOimForm();
+      saveOimContactFromForm({ silent: true });
+      saveDataLocal(true);
+    }
+
+    async function extractOimDocuments() {
+      const docs = state.oim.documents || {};
+      if (!docs.quotation && !docs.po) {
+        showToast('Upload a Quotation and/or PO PDF first.', 'info');
+        return false;
+      }
+      if (!state.oim.uid) {
+        showToast('Select a Tracker row first.', 'info');
+        return false;
+      }
+
+      state.oim.extraction.loading = true;
+      state.oim.extraction.message = 'Extracting document fields with Gemini...';
+      renderAll();
+
+      try {
+        const parts = [{ text: `You are extracting fields for an Order Information Memo (OIM) from quotation and/or purchase-order documents.
+
+Return JSON only, using exactly these keys when a value is present; use an empty string when it is not present:
+${OIM_FIELDS.map(f => `- ${f.key}: ${f.label} (${f.cell})`).join('\\n')}
+
+Rules:
+- Never invent values, especially OIM #, prices, quantities, dates, contact details, PO numbers, or invoice numbers.
+- If a value is not in the documents, return "".
+- Dates must be DD/MM/YYYY.
+- Customer contact details must come from the PO/quotation contact block.
+- Principal/manufacturer, quantity, object of supply, amounts, currency, selling price, commission rate, delivery terms, payment terms, and remarks should be filled only when explicitly stated.
+- The top Date is usually the last day of the current month unless the document states otherwise.
+- If the PO is in a foreign currency, poDate defaults to the top Date when the PO does not state a date; euroRate should be filled only if stated.
+- If the PO is in EGP, do not fill euroRate; poDate should be the date stated in the PO.
+- OIM # must remain blank unless it is explicitly present.
+
+Prior corrections to learn from:
+${formatOimLearningExamples()}` }];
+        if (docs.quotation) {
+          if (docs.quotation.base64) {
+            parts.push({ inlineData: { mimeType: docs.quotation.mimeType || 'application/pdf', data: docs.quotation.base64 } });
+            parts.push({ text: `The first inline document is the Quotation: ${docs.quotation.name}.` });
+          } else {
+            parts.push({ text: `Quotation text (${docs.quotation.name}):\\n${docs.quotation.text || ''}` });
+          }
+        }
+        if (docs.po) {
+          if (docs.po.base64) {
+            parts.push({ inlineData: { mimeType: docs.po.mimeType || 'application/pdf', data: docs.po.base64 } });
+            parts.push({ text: `The next inline document is the PO: ${docs.po.name}.` });
+          } else {
+            parts.push({ text: `PO text (${docs.po.name}):\\n${docs.po.text || ''}` });
+          }
+        }
+
+        const payload = {
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: Object.fromEntries(OIM_FIELDS.map(f => [f.key, { type: 'STRING' }])),
+              required: []
+            }
+          }
+        };
+
+        const text = await callGeminiAPI(payload);
+        const cleaned = String(text || '').replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```\\s*$/i, '').trim();
+        const extracted = JSON.parse(cleaned);
+        state.oim.extraction.baseline = JSON.parse(JSON.stringify(state.oim.form || {}));
+        applyOimExtraction(extracted);
+        state.oim.extraction.recorded = false;
+        state.oim.extraction.message = 'Fields filled from documents. Review and edit before downloading.';
+        showToast('OIM fields filled from Quotation/PO. Review before downloading.', 'success');
+        return true;
+      } catch (err) {
+        state.oim.extraction.message = `Extraction failed: ${err.message}`;
+        showToast(`OIM extraction failed: ${err.message}`, 'error');
+        return false;
+      } finally {
+        state.oim.extraction.loading = false;
+        renderAll();
+      }
+    }
+
+    function recordOimLearningIfNeeded() {
+      const baseline = state.oim.extraction && state.oim.extraction.baseline;
+      if (!baseline || (state.oim.extraction && state.oim.extraction.recorded)) return;
+      const finalForm = state.oim.form || {};
+      const changed = OIM_FIELDS.some(f => String(baseline[f.key] || '') !== String(finalForm[f.key] || ''));
+      if (!changed) {
+        state.oim.extraction.recorded = true;
+        return;
+      }
+      const corrected = {};
+      OIM_FIELDS.forEach(f => { corrected[f.key] = String(finalForm[f.key] || ''); });
+      const example = {
+        createdAt: new Date().toISOString(),
+        extracted: baseline,
+        corrected
+      };
+      state.oim.learningExamples = [example, ...(state.oim.learningExamples || [])].slice(0, 5);
+      saveOimLearningExamples();
+      state.oim.extraction.recorded = true;
+    }
+
+    function renderOimDocumentPanel(row) {
+      if (!row) return '';
+      const docs = state.oim.documents || { quotation: null, po: null };
+      const loading = !!(state.oim.extraction && state.oim.extraction.loading);
+      const message = (state.oim.extraction && state.oim.extraction.message) || '';
+      const docCard = (type, title, hint) => {
+        const doc = docs[type];
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800">${title}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">${hint}</p>
+                ${doc ? `<p class="text-[11px] font-mono text-emerald-700 mt-2 truncate" title="${esc(doc.name)}">${esc(doc.name)} (${Math.round((doc.size || 0) / 1024)} KB)</p>` : '<p class="text-[11px] text-slate-400 mt-2">No file loaded.</p>'}
+              </div>
+              ${doc ? `<button onclick="clearOimDocument('${type}')" class="shrink-0 px-2 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-bold text-slate-600 hover:bg-slate-100">Clear</button>` : ''}
+            </div>
+            <input type="file" accept=".pdf,.txt,.csv,.xlsx,.xls" onchange="handleOimDocumentUpload('${type}', this)" class="mt-3 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100" />
+          </div>`;
+      };
+      return `
+        <section class="mt-5 bg-white rounded-2xl border border-indigo-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-3 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Source documents (AI-assisted)</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Upload the Quotation and PO. Gemini extracts contact, commercial, and PO details into the form. PDFs are limited to 180 KB for browser extraction.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="extractOimDocuments()" ${loading ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold shadow-2xs">
+                <i data-lucide="sparkles" class="w-4 h-4"></i> ${loading ? 'Extracting...' : 'Extract and fill OIM'}
+              </button>
+            </div>
+          </div>
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${docCard('quotation', 'Quotation', 'Customer contact, principal, quantity, object of supply, selling price, commission, delivery/payment terms.')}
+            ${docCard('po', 'Purchase Order', 'PO number, PO date, amounts, currency, euro rate, contact details.')}
+          </div>
+          ${message ? `<div class="px-5 pb-5"><div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">${esc(message)}</div></div>` : ''}
+        </section>`;
     }
 
     function renderOimPreparation() {
@@ -5195,7 +5479,7 @@ Eng. Khaled Mansour, MIDOR`;
         `;
       }).join('');
 
-      return `${picker}${summary}${renderOimContactSuggestions(row)}<div class="mt-5 space-y-5">${sections}</div>`;
+      return `${picker}${renderOimDocumentPanel(row)}${summary}${renderOimContactSuggestions(row)}<div class="mt-5 space-y-5">${sections}</div>`;
     }
 
     function base64ToUint8Array(base64) {
