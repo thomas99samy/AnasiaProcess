@@ -5163,6 +5163,14 @@ Eng. Khaled Mansour, MIDOR`;
         const reader = new FileReader();
         reader.onload = async () => {
           const arrayBuffer = reader.result;
+          // Precompute base64 before pdf.js can detach the underlying buffer.
+          const sourceBytes = new Uint8Array(arrayBuffer);
+          let precomputedBinary = '';
+          const precomputedChunkSize = 0x8000;
+          for (let i = 0; i < sourceBytes.length; i += precomputedChunkSize) {
+            precomputedBinary += String.fromCharCode.apply(null, sourceBytes.subarray(i, i + precomputedChunkSize));
+          }
+          const precomputedBase64 = btoa(precomputedBinary);
           let extractedText = '';
           try {
             if (window.pdfjsLib) {
@@ -5195,18 +5203,11 @@ Eng. Khaled Mansour, MIDOR`;
             return;
           }
 
-          const bytes = new Uint8Array(arrayBuffer);
-          let binary = '';
-          const chunkSize = 0x8000;
-          for (let i = 0; i < bytes.length; i += chunkSize) {
-            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
-          }
-          const base64 = btoa(binary);
-          if (!base64) {
+          if (!precomputedBase64) {
             showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
             return;
           }
-          finish({ name: file.name, mimeType: 'application/pdf', base64, size: file.size });
+          finish({ name: file.name, mimeType: 'application/pdf', base64: precomputedBase64, size: file.size });
         };
         reader.onerror = () => showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
         reader.readAsArrayBuffer(file);
