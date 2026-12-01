@@ -837,6 +837,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
   <!-- SheetJS 0.20.3 for .xlsx Read/Write with Live Excel Formulas -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
   <!-- JSZip preserves the supplied OIM template's exact layout while filling cells -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
@@ -5144,11 +5150,6 @@ Eng. Khaled Mansour, MIDOR`;
     function handleOimDocumentUpload(type, input) {
       const file = input && input.files && input.files[0];
       if (!file) return;
-      if (file.size > 180000) {
-        showToast(`${oimDocumentLabel(type)} is too large for AI extraction (max 180 KB).`, 'error');
-        input.value = '';
-        return;
-      }
 
       const finish = (doc) => {
         state.oim.documents[type] = doc;
@@ -5160,9 +5161,46 @@ Eng. Khaled Mansour, MIDOR`;
       const name = String(file.name || '').toLowerCase();
       if (name.endsWith('.pdf') || file.type === 'application/pdf') {
         const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = String(reader.result || '');
-          const base64 = dataUrl.split(',')[1] || '';
+        reader.onload = async () => {
+          const arrayBuffer = reader.result;
+          let extractedText = '';
+          try {
+            if (window.pdfjsLib) {
+              const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+              const pages = [];
+              for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const content = await page.getTextContent();
+                pages.push((content.items || []).map(item => item.str || '').join(' '));
+                if (pages.join('\\n').length > 150000) break;
+              }
+              extractedText = pages.join('\\n').trim();
+            }
+          } catch (err) {
+            extractedText = '';
+          }
+
+          // Text-based PDFs of any size are converted to text, avoiding the
+          // server body-size limit and preserving the document content.
+          if (extractedText && extractedText.length >= 80) {
+            finish({ name: file.name, mimeType: 'text/plain', text: extractedText.slice(0, 150000), size: file.size });
+            return;
+          }
+
+          const directKey = (state.cfg.geminiApiKey || '').trim();
+          const maxInlineBytes = directKey ? 15 * 1024 * 1024 : 3 * 1024 * 1024;
+          if (file.size > maxInlineBytes) {
+            showToast(`${oimDocumentLabel(type)} has no extractable text and is larger than ${Math.round(maxInlineBytes / (1024 * 1024))} MB. Use a text-based PDF, compress it, or configure a personal Gemini key.`, 'error');
+            return;
+          }
+
+          const bytes = new Uint8Array(arrayBuffer);
+          let binary = '';
+          const chunkSize = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+          }
+          const base64 = btoa(binary);
           if (!base64) {
             showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
             return;
@@ -5170,7 +5208,7 @@ Eng. Khaled Mansour, MIDOR`;
           finish({ name: file.name, mimeType: 'application/pdf', base64, size: file.size });
         };
         reader.onerror = () => showToast(`Could not read ${oimDocumentLabel(type)}.`, 'error');
-        reader.readAsDataURL(file);
+        reader.readAsArrayBuffer(file);
         return;
       }
 
@@ -5371,7 +5409,7 @@ ${formatOimLearningExamples()}` }];
           <div class="px-5 py-3 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Source documents (AI-assisted)</h3>
-              <p class="text-[11px] text-slate-500 mt-0.5">Upload the Quotation and PO. Gemini extracts contact, commercial, and PO details into the form. PDFs are limited to 180 KB for browser extraction.</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Upload the Quotation and PO. Text-based PDFs are converted locally and can be much larger; scanned PDFs without extractable text are sent directly up to 3 MB, or 15 MB with a personal Gemini key.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="extractOimDocuments()" ${loading ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold shadow-2xs">
