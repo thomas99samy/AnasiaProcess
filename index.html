@@ -5337,12 +5337,7 @@ ${formatOimLearningExamples()}` }];
         const payload = {
           contents: [{ parts }],
           generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: Object.fromEntries(OIM_FIELDS.map(f => [f.key, { type: 'STRING' }])),
-              required: []
-            }
+            responseMimeType: 'application/json'
           }
         };
 
