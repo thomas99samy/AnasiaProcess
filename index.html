@@ -4986,6 +4986,16 @@ Eng. Khaled Mansour, MIDOR`;
         </section>`;
     }
 
+    function salesEngineerInitials(value) {
+      const name = String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!name || name === 'team') return '';
+      if (name === 'thomas' || name === 'thomas samy' || name === 'thomas samy elia' || name === 'tse') return 'TSE';
+      if (name === 'antonious' || name === 'antonious adel' || name === 'antonious adel waheeb' || name === 'aaw') return 'AAW';
+      // Keep already-short initials unchanged; otherwise leave the entered value.
+      if (/^[A-Z]{2,4}$/.test(String(value || '').trim())) return String(value || '').trim();
+      return String(value || '').trim();
+    }
+
     function buildOimForm(row) {
       const form = {};
       OIM_FIELDS.forEach(f => { form[f.key] = ''; });
@@ -4997,8 +5007,8 @@ Eng. Khaled Mansour, MIDOR`;
       form.offerRef = String(row.Opportunity || row['RFQ/PR'] || '').trim();
       form.to = String(row.Customer || '').trim();
       form.company = String(row.Customer || '').trim();
-      form.salesEngineer = String(row['Follow Up'] || '').trim();
-      form.preparedBy = String(row['Follow Up'] || '').trim();
+      form.salesEngineer = salesEngineerInitials(row['Follow Up'] || '');
+      form.preparedBy = salesEngineerInitials(row['Follow Up'] || '');
       form.objectOfSupply = String(row.Subject || '').trim();
       const savedContacts = findOimContactsForFactory(String(row.Customer || '').trim());
       if (savedContacts.length) applyOimContactToForm(savedContacts[0], form);
@@ -5018,6 +5028,8 @@ Eng. Khaled Mansour, MIDOR`;
           if (String(saved[f.key] || '').trim()) form[f.key] = String(saved[f.key]);
         });
       }
+      form.salesEngineer = salesEngineerInitials(form.salesEngineer);
+      form.preparedBy = salesEngineerInitials(form.preparedBy);
       return form;
     }
 
@@ -5093,7 +5105,9 @@ Eng. Khaled Mansour, MIDOR`;
 
     function updateOimField(key, value) {
       if (!Object.prototype.hasOwnProperty.call(state.oim.form, key)) return;
-      state.oim.form[key] = String(value ?? '');
+      let next = String(value ?? '');
+      if (key === 'salesEngineer' || key === 'preparedBy') next = salesEngineerInitials(next);
+      state.oim.form[key] = next;
       if (OIM_CONTACT_KEYS.includes(key)) saveOimContactFromForm({ silent: true });
       saveCurrentOimForm();
     }
@@ -5271,6 +5285,9 @@ Eng. Khaled Mansour, MIDOR`;
         const text = String(extracted[key] || '').trim();
         if (text) form[key] = text;
       });
+
+      form.salesEngineer = salesEngineerInitials(form.salesEngineer);
+      form.preparedBy = salesEngineerInitials(form.preparedBy);
 
       if (!String(form.date || '').trim()) form.date = lastDayCurrentMonthDisplay();
       const currency = String(form.currency || '').toUpperCase();
