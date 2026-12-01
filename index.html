@@ -2200,7 +2200,7 @@ Eng. Khaled Mansour, MIDOR`;
         const data = await res.json();
         if (!data || !data.ok) throw new Error((data && data.error) || 'Invalid Supabase response');
 
-        state.dataVersion = String(data.version || '');
+        state.sync.dataVersion = String(data.version || '');
         if (Array.isArray(data.state && data.state.tracker)) {
           state.tracker = data.state.tracker.map(normalizeTrackerRow);
         }
@@ -2270,7 +2270,7 @@ Eng. Khaled Mansour, MIDOR`;
       try {
         await ensureDataSession();
         const payload = {
-          version: state.dataVersion,
+          version: state.sync.dataVersion,
           tracker: state.tracker,
           events: state.events,
           installBase: state.installBase,
@@ -2303,7 +2303,7 @@ Eng. Khaled Mansour, MIDOR`;
           throw new Error((data && data.error) || `HTTP ${res.status}`);
         }
 
-        state.dataVersion = String(data.version || state.dataVersion);
+        state.sync.dataVersion = String(data.version || state.sync.dataVersion);
         const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         state.sync.supabaseStatus = 'synced';
         state.sync.supabaseLastSynced = timeNow;
