@@ -951,12 +951,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <!-- Reload Supabase -->
-            <button onclick="pullFromSupabase(false)" id="btnPullSheets" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors" title="Reload the authoritative snapshot from Supabase">
-              <i data-lucide="cloud-download" class="w-3.5 h-3.5 text-blue-600"></i>
-              <span>Reload Supabase</span>
-            </button>
-
             <!-- Export to Sheets -->
             <button onclick="pushToGoogleSheets(false)" id="btnPushSheets" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors" title="Export the current workspace to Google Sheets (reporting only)">
               <i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-emerald-600"></i>
@@ -1019,7 +1013,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600 font-medium">
               <input id="hdrAutoPushToggle" type="checkbox" onchange="toggleAutoPush(this.checked)" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
-              <span>Auto-Export to Sheets</span>
+              <span>Auto-Push to Sheets</span>
             </label>
           </div>
         </div>
@@ -3278,7 +3272,7 @@ Eng. Khaled Mansour, MIDOR`;
     function toggleAutoPush(checked) {
       state.cfg.autoPushOnEdit = checked;
       saveConfig();
-      showToast(checked ? 'Auto-Export to Sheets enabled (1.5s debounce after edits).' : 'Auto-Export to Sheets paused (use Export to Sheets / Sync All).', 'info');
+      showToast(checked ? 'Auto-Push to Sheets enabled (1.5s debounce after edits).' : 'Auto-Push to Sheets paused (use Push Sheets / Sync All).', 'info');
     }
 
     function updateHeaderSyncUI() {
@@ -3293,13 +3287,13 @@ Eng. Khaled Mansour, MIDOR`;
 
       if (pill) {
         if (state.sync.supabaseStatus === 'synced') {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-800">Supabase Synced • ${esc(state.sync.supabaseLastSynced)}</span>`;
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-800">Synced • ${esc(state.sync.supabaseLastSynced)}</span>`;
         } else if (state.sync.supabaseStatus === 'syncing') {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span><span class="text-indigo-700">Syncing Supabase...</span>`;
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span><span class="text-indigo-700">Syncing...</span>`;
         } else if (state.sync.supabaseStatus === 'error') {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="text-rose-700">Supabase Offline (Local Active)</span>`;
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="text-rose-700">Offline (Local Active)</span>`;
         } else {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-slate-700">Supabase Ready</span>`;
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-slate-700">Ready</span>`;
         }
       }
 
