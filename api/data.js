@@ -35,6 +35,33 @@ function publicError(err) {
   return 'Supabase request failed. Check the Vercel function logs.';
 }
 
+// Browser sessions receive an HttpOnly cookie from /api/session so the token is
+// never present in index.html, localStorage, or JavaScript. Direct clients such
+// as the migration helper may still send the x-data-api-token header.
+function cookiesFromRequest(req) {
+  const raw = req && req.headers ? req.headers.cookie : '';
+  const out = {};
+  for (const part of String(raw || '').split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    const value = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(value);
+    } catch (_) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function dataTokenFromRequest(req) {
+  const header = text(req && req.headers ? req.headers['x-data-api-token'] : '', 500).trim();
+  if (header) return header;
+  return text(cookiesFromRequest(req).anasia_data_token, 500).trim();
+}
+
 function normalizeRpcResult(result) {
   if (Array.isArray(result)) return result[0] || {};
   return result && typeof result === 'object' ? result : {};
@@ -203,7 +230,7 @@ module.exports = async (req, res) => {
   if (!expectedToken) {
     return fail(res, 501, 'DATA_API_TOKEN is required. Add it in Vercel before using /api/data.');
   }
-  if (text(req.headers['x-data-api-token'], 500) !== expectedToken) {
+  if (dataTokenFromRequest(req) !== expectedToken) {
     return fail(res, 401, 'Invalid data API token.');
   }
 
