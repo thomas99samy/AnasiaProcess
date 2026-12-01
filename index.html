@@ -951,16 +951,16 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <!-- Pull Sheets -->
-            <button onclick="pullFromGoogleSheets(false)" id="btnPullSheets" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors" title="Pull latest live rows from Google Sheets">
+            <!-- Reload Supabase -->
+            <button onclick="pullFromSupabase(false)" id="btnPullSheets" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors" title="Reload the authoritative snapshot from Supabase">
               <i data-lucide="cloud-download" class="w-3.5 h-3.5 text-blue-600"></i>
-              <span>Pull Sheets</span>
+              <span>Reload Supabase</span>
             </button>
 
-            <!-- Push Sheets -->
-            <button onclick="pushToGoogleSheets(false)" id="btnPushSheets" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors" title="Push current workspace to Google Sheets">
+            <!-- Export to Sheets -->
+            <button onclick="pushToGoogleSheets(false)" id="btnPushSheets" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors" title="Export the current workspace to Google Sheets (reporting only)">
               <i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-emerald-600"></i>
-              <span>Push Sheets</span>
+              <span>Export to Sheets</span>
             </button>
 
             <!-- Unified Sync All -->
@@ -1019,7 +1019,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600 font-medium">
               <input id="hdrAutoPushToggle" type="checkbox" onchange="toggleAutoPush(this.checked)" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
-              <span>Auto-Push to Sheets</span>
+              <span>Auto-Export to Sheets</span>
             </label>
           </div>
         </div>
@@ -1705,6 +1705,7 @@ Eng. Khaled Mansour, MIDOR`;
       activeTab: 'command',
       aiSubTab: 'log',
       tracker: [],
+      trackerComments: [],
       events: [],
       installBase: [],
       contacts: [],
@@ -1729,6 +1730,9 @@ Eng. Khaled Mansour, MIDOR`;
       },
       sync: {
         sheetsStatus: 'ready', // ready | synced | error | syncing
+        supabaseStatus: 'ready', // ready | synced | error | syncing
+        supabaseLastSynced: '',
+        dataVersion: '',
         sheetsLastSynced: '',
         sheetsTitle: 'Commition',
         localFileHandle: null,
@@ -1837,6 +1841,19 @@ Eng. Khaled Mansour, MIDOR`;
       return obj;
     }
 
+    function normalizeCommentEntry(raw, idx) {
+      const m = raw && typeof raw === 'object' ? raw : {};
+      const id = m.id || m.Comment_ID || m.commentId || ('cmt_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6));
+      return {
+        id: String(id),
+        trackerUid: String(m.trackerUid || m.tracker_uid || m.Tracker_UID || ''),
+        author: String(m.author || ''),
+        commentText: String(m.commentText || m.comment_text || m.Comment_Text || m.Text || ''),
+        createdAt: String(m.createdAt || m.created_at || m.Created_At || new Date().toISOString()),
+        legacyImported: m.legacyImported === true || m.legacy_imported === true
+      };
+    }
+ 
     function normalizeInstallRow(raw, idx) {
       const obj = { _uid: raw._uid || ('ib_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)) };
       const rn = Number(raw.rowNum);
@@ -1949,6 +1966,9 @@ Eng. Khaled Mansour, MIDOR`;
           state.chatHistory = Array.isArray(d.chatHistory)
             ? d.chatHistory.map(normalizeChatEntry)
             : [];
+          state.trackerComments = Array.isArray(d.trackerComments)
+            ? d.trackerComments.map(normalizeCommentEntry)
+            : [];
           return;
         }
       } catch (e) {
@@ -1960,6 +1980,7 @@ Eng. Khaled Mansour, MIDOR`;
       state.contacts = [];
       state.oimForms = [];
       state.chatHistory = [];
+      state.trackerComments = [];
       normalizeAllDates();
     }
 
@@ -1977,15 +1998,16 @@ Eng. Khaled Mansour, MIDOR`;
           contacts: state.contacts,
           oimForms: state.oimForms,
           chatHistory: state.chatHistory.slice(-24).map(normalizeChatEntry),
+          trackerComments: state.trackerComments,
           savedAt: new Date().toISOString()
         }));
       } catch (_) {}
 
-      if (triggerAutoPush && state.cfg.autoPushOnEdit && state.cfg.sheetsEndpointUrl) {
+      if (triggerAutoPush) {
         clearTimeout(autoPushTimer);
         autoPushTimer = setTimeout(() => {
-          pushToGoogleSheets(true);
-        }, 1500);
+          pushToSupabase(true);
+        }, 800);
       }
     }
 
@@ -2060,8 +2082,8 @@ Eng. Khaled Mansour, MIDOR`;
         state.sync.sheetsStatus = 'synced';
         state.sync.sheetsLastSynced = timeNow;
         state.sync.sheetsTitle = data.spreadsheetTitle || 'Commition';
-        saveDataLocal(false);
-        addDiagLog('ok', `Pulled ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts, ${state.oimForms.length} OIM forms & ${state.chatHistory.length} chat messages from "${state.sync.sheetsTitle}".`);
+        saveDataLocal(true);
+        addDiagLog('ok', `Imported ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts, ${state.oimForms.length} OIM forms & ${state.chatHistory.length} chat messages from "${state.sync.sheetsTitle}".`);
         renderAll();
         if (isModalOpen('settingsModal')) renderSettingsBody();
         showToast(`Sheets Synced: ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts.`, 'success');
@@ -2141,6 +2163,172 @@ Eng. Khaled Mansour, MIDOR`;
         updateHeaderSyncUI();
         if (isModalOpen('settingsModal')) renderSettingsBody();
       }
+    }
+
+    // =========================================================================
+    // 3B. SUPABASE SOURCE OF TRUTH (via /api/data + HttpOnly session cookie)
+    // =========================================================================
+    let dataSessionPromise = null;
+    let supabasePushChain = Promise.resolve();
+    let supabasePushTimer = null;
+
+    async function ensureDataSession() {
+      if (dataSessionPromise) return dataSessionPromise;
+      dataSessionPromise = fetch('/api/session', { credentials: 'include' })
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json().catch(() => ({}));
+          if (!data || !data.ok) throw new Error((data && data.error) || 'Could not start a data session.');
+          return true;
+        })
+        .catch((err) => {
+          dataSessionPromise = null;
+          throw err;
+        });
+      return dataSessionPromise;
+    }
+
+    async function pullFromSupabase(isStartup = false) {
+      state.sync.isSyncing = true;
+      state.sync.supabaseStatus = 'syncing';
+      updateHeaderSyncUI();
+
+      try {
+        await ensureDataSession();
+        const res = await fetch('/api/data', { method: 'GET', credentials: 'include' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Invalid Supabase response');
+
+        state.dataVersion = String(data.version || '');
+        if (Array.isArray(data.state && data.state.tracker)) {
+          state.tracker = data.state.tracker.map(normalizeTrackerRow);
+        }
+        if (Array.isArray(data.state && data.state.events)) {
+          state.events = data.state.events.map(normalizeEventRow);
+        }
+        if (Array.isArray(data.state && data.state.installBase)) {
+          state.installBase = data.state.installBase.map(normalizeInstallRow);
+        }
+        if (Array.isArray(data.state && data.state.contacts)) {
+          state.contacts = data.state.contacts.map(normalizeCrmContact);
+        }
+        if (Array.isArray(data.state && data.state.oimForms)) {
+          state.oimForms = data.state.oimForms.map(normalizeOimForm);
+        }
+        if (Array.isArray(data.state && data.state.chatHistory)) {
+          state.chatHistory = data.state.chatHistory.slice(-24).map(normalizeChatEntry);
+        }
+        if (Array.isArray(data.state && data.state.trackerComments)) {
+          state.trackerComments = data.state.trackerComments.map(normalizeCommentEntry);
+        }
+        normalizeAllDates();
+        if (data.state && data.state.lists) {
+          state.lists.status = ALL_STATUSES.slice();
+          LIST_KEYS.forEach(k => {
+            if (k !== 'status' && Array.isArray(data.state.lists[k]) && data.state.lists[k].length) {
+              state.lists[k] = data.state.lists[k];
+            }
+          });
+        }
+
+        const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        state.sync.supabaseStatus = 'synced';
+        state.sync.supabaseLastSynced = timeNow;
+        saveDataLocal(false);
+        addDiagLog('ok', `Loaded ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts, ${state.oimForms.length} OIM forms, ${state.trackerComments.length} comments from Supabase.`);
+        renderAll();
+        if (isModalOpen('settingsModal')) renderSettingsBody();
+        if (!isStartup) showToast(`Supabase loaded: ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components.`, 'success');
+        return true;
+      } catch (err) {
+        state.sync.supabaseStatus = 'error';
+        addDiagLog('err', `Supabase load failed (${err.message}). Kept local cache.`);
+        if (isStartup) {
+          showToast('Supabase auto-load skipped — using saved snapshot.', 'info');
+        } else {
+          showToast(`Load from Supabase failed: ${err.message}`, 'error');
+        }
+        return false;
+      } finally {
+        state.sync.isSyncing = false;
+        updateHeaderSyncUI();
+        if (isModalOpen('settingsModal')) renderSettingsBody();
+      }
+    }
+
+    async function pushToSupabase(isAuto = false) {
+      clearTimeout(autoPushTimer);
+      autoPushTimer = null;
+      clearTimeout(supabasePushTimer);
+      supabasePushTimer = null;
+
+      state.sync.isSyncing = true;
+      state.sync.supabaseStatus = 'syncing';
+      updateHeaderSyncUI();
+
+      try {
+        await ensureDataSession();
+        const payload = {
+          version: state.dataVersion,
+          tracker: state.tracker,
+          events: state.events,
+          installBase: state.installBase,
+          contacts: state.contacts,
+          oimForms: state.oimForms,
+          chatHistory: state.chatHistory.slice(-24).map(normalizeChatEntry),
+          lists: (() => {
+            const out = {};
+            LIST_KEYS.forEach(k => { out[k] = Array.isArray(state.lists[k]) ? state.lists[k].slice() : []; });
+            return out;
+          })(),
+          trackerComments: state.trackerComments
+        };
+
+        const res = await fetch('/api/data', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data || !data.ok) {
+          if (res.status === 409) {
+            state.sync.supabaseStatus = 'error';
+            addDiagLog('warn', 'Supabase version changed. Reloading authoritative snapshot.');
+            await pullFromSupabase(false);
+            showToast('Supabase has newer data; local view was reloaded.', 'info');
+            return false;
+          }
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
+        }
+
+        state.dataVersion = String(data.version || state.dataVersion);
+        const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        state.sync.supabaseStatus = 'synced';
+        state.sync.supabaseLastSynced = timeNow;
+        addDiagLog('ok', `${isAuto ? 'Auto-saved' : 'Saved'} ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components, ${state.contacts.length} contacts, ${state.oimForms.length} OIM forms, ${state.trackerComments.length} comments to Supabase.`);
+        if (!isAuto) showToast(`Saved to Supabase: ${state.tracker.length} rows, ${state.events.length} events, ${state.installBase.length} components.`, 'success');
+        return true;
+      } catch (err) {
+        state.sync.supabaseStatus = 'error';
+        addDiagLog('err', `Supabase save failed: ${err.message}`);
+        if (!isAuto) showToast(`Save to Supabase failed: ${err.message}`, 'error');
+        return false;
+      } finally {
+        state.sync.isSyncing = false;
+        updateHeaderSyncUI();
+        if (isModalOpen('settingsModal')) renderSettingsBody();
+      }
+    }
+
+    function scheduleSupabasePush() {
+      clearTimeout(supabasePushTimer);
+      supabasePushTimer = setTimeout(() => {
+        supabasePushChain = supabasePushChain
+          .then(() => pushToSupabase(true))
+          .catch(() => {});
+      }, 800);
     }
 
     // =========================================================================
@@ -2568,8 +2756,40 @@ Eng. Khaled Mansour, MIDOR`;
       }
     }
 
+    async function previewSheetsImport() {
+      if (PREVIEW_MODE) {
+        showToast('Preview build: Sheets sync is disabled. Local data only.', 'info');
+        return false;
+      }
+      const endpoint = (state.cfg.sheetsEndpointUrl || '').trim();
+      if (!endpoint) {
+        showToast('Configure your Google Apps Script Endpoint URL in Sync Settings first.', 'error');
+        openSettingsModal('sheets');
+        return false;
+      }
+      const token = (state.cfg.sheetsToken || '').trim();
+      const url = endpoint + (token ? (endpoint.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token) : '');
+      try {
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Invalid JSON response from Apps Script');
+
+        const counts = `Tracker: ${Array.isArray(data.tracker) ? data.tracker.length : 0}, Events: ${Array.isArray(data.events) ? data.events.length : 0}, Install Base: ${Array.isArray(data.installBase) ? data.installBase.length : 0}, Contacts: ${Array.isArray(data.contacts) ? data.contacts.length : 0}, OIM Forms: ${Array.isArray(data.oimForms) ? data.oimForms.length : 0}, Chat: ${Array.isArray(data.chatHistory) ? data.chatHistory.length : 0}`;
+        const message = `Import Google Sheets into the local workspace? This replaces the current Tracker, Events, Install Base, Contacts, OIM Forms, Chat History, and dropdown lists. Supabase remains the source of truth until you explicitly save. Preview counts: ${counts}.`;
+        showConfirm('Import from Google Sheets', message, () => {
+          pullFromGoogleSheets(false);
+        });
+        return true;
+      } catch (err) {
+        showToast(`Sheets preview failed: ${err.message}`, 'error');
+        return false;
+      }
+    }
+
     async function syncAllTargets() {
       const tasks = [];
+      tasks.push(pushToSupabase(false));
       if (state.cfg.sheetsEndpointUrl) tasks.push(pushToGoogleSheets(false));
       if (state.sync.localFileHandle) tasks.push(saveToLinkedExcel(false));
       if (!tasks.length) {
@@ -3058,7 +3278,7 @@ Eng. Khaled Mansour, MIDOR`;
     function toggleAutoPush(checked) {
       state.cfg.autoPushOnEdit = checked;
       saveConfig();
-      showToast(checked ? 'Auto-Push to Sheets enabled (1.5s debounce after edits).' : 'Auto-Push to Sheets paused (use Push Sheets / Sync All).', 'info');
+      showToast(checked ? 'Auto-Export to Sheets enabled (1.5s debounce after edits).' : 'Auto-Export to Sheets paused (use Export to Sheets / Sync All).', 'info');
     }
 
     function updateHeaderSyncUI() {
@@ -3072,14 +3292,14 @@ Eng. Khaled Mansour, MIDOR`;
       if (autoCb) autoCb.checked = state.cfg.autoPushOnEdit;
 
       if (pill) {
-        if (state.sync.sheetsStatus === 'synced') {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-800">Sheets Synced • ${esc(state.sync.sheetsLastSynced)}</span>`;
-        } else if (state.sync.sheetsStatus === 'syncing') {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span><span class="text-indigo-700">Syncing Sheets...</span>`;
-        } else if (state.sync.sheetsStatus === 'error') {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="text-rose-700">Sheets Offline (Local Active)</span>`;
+        if (state.sync.supabaseStatus === 'synced') {
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-800">Supabase Synced • ${esc(state.sync.supabaseLastSynced)}</span>`;
+        } else if (state.sync.supabaseStatus === 'syncing') {
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span><span class="text-indigo-700">Syncing Supabase...</span>`;
+        } else if (state.sync.supabaseStatus === 'error') {
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span class="text-rose-700">Supabase Offline (Local Active)</span>`;
         } else {
-          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-slate-700">Sheets Pre-Wired</span>`;
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-slate-700">Supabase Ready</span>`;
         }
       }
 
@@ -3101,7 +3321,7 @@ Eng. Khaled Mansour, MIDOR`;
       }
 
       if (sbDot) {
-        sbDot.className = (state.sync.sheetsStatus === 'synced' || state.sync.localFileHandle)
+        sbDot.className = (state.sync.supabaseStatus === 'synced' || state.sync.localFileHandle)
           ? 'w-2 h-2 rounded-full bg-emerald-400'
           : 'w-2 h-2 rounded-full bg-amber-400';
       }
@@ -5784,7 +6004,7 @@ Eng. Khaled Mansour, MIDOR`;
             <div>
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase">Option 3</span>
-                <h4 class="text-sm font-bold text-slate-900">Live Google Sheets Endpoint (Pre-Wired)</h4>
+                <h4 class="text-sm font-bold text-slate-900">Google Sheets Export / Reporting Endpoint</h4>
               </div>
               <p class="text-xs text-slate-600 mt-1">Bi-directional live sync with your <code class="font-mono">Commition</code> Google Sheet via Apps Script.</p>
             </div>
@@ -5823,11 +6043,14 @@ Eng. Khaled Mansour, MIDOR`;
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="updateCfgFromSettings(); pullFromGoogleSheets(false);" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold">
-              <i data-lucide="cloud-download" class="w-3.5 h-3.5 text-cyan-400"></i> Test &amp; Pull Now
+            <button onclick="pullFromSupabase(false);" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold">
+              <i data-lucide="cloud-download" class="w-3.5 h-3.5 text-cyan-400"></i> Reload Supabase
             </button>
             <button onclick="updateCfgFromSettings(); pushToGoogleSheets(false);" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
-              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Push All to Sheets
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Export All to Sheets
+            </button>
+            <button onclick="previewSheetsImport();" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">
+              <i data-lucide="cloud-download" class="w-3.5 h-3.5 text-blue-600"></i> Import from Sheets (Preview)
             </button>
           </div>
           <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
@@ -5997,18 +6220,39 @@ Eng. Khaled Mansour, MIDOR`;
       return oldText ? `${oldText}\n\n${entry}` : entry;
     }
 
+    function addTrackerComment(trackerUid, text, createdAt) {
+      const note = String(text || '').trim();
+      if (!trackerUid || !note) return;
+      state.trackerComments = Array.isArray(state.trackerComments) ? state.trackerComments : [];
+      state.trackerComments.push({
+        id: 'cmt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+        trackerUid: String(trackerUid),
+        author: '',
+        commentText: note,
+        createdAt: createdAt || new Date().toISOString(),
+        legacyImported: false
+      });
+    }
+
     function savedCommentWithHistory(uid, typedComment) {
       const row = uid ? state.tracker.find(x => x._uid === uid) : null;
       const previous = String((row && row['Follow Up Comment']) || '').trim();
       const typed = String(typedComment || '').trim();
-      if (!previous) return appendDatedComment('', typed, normalizeDateDisplay(todayISO()));
+      const today = normalizeDateDisplay(todayISO());
+      const nowIso = todayISO() + 'T00:00:00.000Z';
+      if (!previous) {
+        if (typed) addTrackerComment(uid, typed, nowIso);
+        return appendDatedComment('', typed, today);
+      }
       if (typed === previous) return previous;
       if (typed.startsWith(previous)) {
         const added = typed.slice(previous.length).trim();
-        return added ? appendDatedComment(previous, added, normalizeDateDisplay(todayISO())) : previous;
+        if (added) addTrackerComment(uid, added, nowIso);
+        return added ? appendDatedComment(previous, added, today) : previous;
       }
       // If older text was changed, keep it and log the entire edited version as a new note.
-      return appendDatedComment(previous, typed, normalizeDateDisplay(todayISO()));
+      if (typed) addTrackerComment(uid, typed, nowIso);
+      return appendDatedComment(previous, typed, today);
     }
 
     function openRecordModal(uid) {
@@ -6063,7 +6307,10 @@ Eng. Khaled Mansour, MIDOR`;
         if (idx >= 0) Object.assign(state.tracker[idx], payload);
         showToast(`Updated ${payload.Customer}.`, 'success');
       } else {
-        state.tracker.unshift(normalizeTrackerRow(payload, state.tracker.length));
+        const newRow = normalizeTrackerRow(payload, state.tracker.length);
+        state.tracker.unshift(newRow);
+        const typedComment = document.getElementById('rec_comment').value.trim();
+        if (typedComment) addTrackerComment(newRow._uid, typedComment, todayISO() + 'T00:00:00.000Z');
         showToast(`Added ${payload.Customer} to Tracker.`, 'success');
       }
       saveDataLocal(true);
@@ -6581,8 +6828,8 @@ Today is ${todayISO()}.`;
       loadPersisted();
       renderAll();
 
-      if (state.cfg.autoPullOnLoad && state.cfg.sheetsEndpointUrl) {
-        pullFromGoogleSheets(true);
+      if (state.cfg.autoPullOnLoad) {
+        pullFromSupabase(true);
       }
     });
   </script>
