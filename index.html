@@ -1440,10 +1440,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     // =========================================================================
     const DEFAULT_SHEETS_ENDPOINT = '/api/sheets';
     const GOOGLE_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1uUT1k6JycfY90HpSZyrAJ_CjjQV4EyI4tMaY8WORRy4/edit';
-    // Production storage keys.
-    const STORAGE_DATA_KEY = 'thomas_sb_data_v3';
-    const STORAGE_CFG_KEY = 'thomas_sb_cfg_v3';
-    const PREVIEW_MODE = false;
+    // ?isolated=1 uses separate storage and disables Supabase/Sheets writes so tests
+    // can never mutate live production data. It is intended for debugging only.
+    const ISOLATED_TEST_MODE = new URLSearchParams(window.location.search).get('isolated') === '1';
+    const STORAGE_DATA_KEY = ISOLATED_TEST_MODE ? 'thomas_sb_data_v3_isolated' : 'thomas_sb_data_v3';
+    const STORAGE_CFG_KEY = ISOLATED_TEST_MODE ? 'thomas_sb_cfg_v3_isolated' : 'thomas_sb_cfg_v3';
+    const PREVIEW_MODE = ISOLATED_TEST_MODE;
 
     // OIM document template supplied by the user. Kept embedded so the download
     // keeps the original Excel formatting, borders, formulas and signature block.
@@ -1930,9 +1932,13 @@ Eng. Khaled Mansour, MIDOR`;
       });
     }
 
+    function oimLearningStorageKey() {
+      return ISOLATED_TEST_MODE ? 'thomas_sb_oim_learning_v1_isolated' : 'thomas_sb_oim_learning_v1';
+    }
+
     function loadOimLearningExamples() {
       try {
-        const raw = localStorage.getItem('thomas_sb_oim_learning_v1');
+        const raw = localStorage.getItem(oimLearningStorageKey());
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
       } catch (_) {
@@ -1942,7 +1948,7 @@ Eng. Khaled Mansour, MIDOR`;
 
     function saveOimLearningExamples() {
       try {
-        localStorage.setItem('thomas_sb_oim_learning_v1', JSON.stringify((state.oim.learningExamples || []).slice(0, 5)));
+        localStorage.setItem(oimLearningStorageKey(), JSON.stringify((state.oim.learningExamples || []).slice(0, 5)));
       } catch (_) {}
     }
 
@@ -2027,7 +2033,7 @@ Eng. Khaled Mansour, MIDOR`;
         }));
       } catch (_) {}
 
-      if (triggerAutoPush) {
+      if (triggerAutoPush && !ISOLATED_TEST_MODE) {
         clearTimeout(autoPushTimer);
         autoPushTimer = setTimeout(() => {
           pushToSupabase(true);
@@ -2213,6 +2219,13 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
     async function pullFromSupabase(isStartup = false) {
+      if (ISOLATED_TEST_MODE) {
+        state.sync.supabaseStatus = 'disabled';
+        state.sync.isSyncing = false;
+        updateHeaderSyncUI();
+        addDiagLog('warn', 'Isolated test mode: Supabase load disabled.');
+        return false;
+      }
       state.sync.isSyncing = true;
       state.sync.supabaseStatus = 'syncing';
       updateHeaderSyncUI();
@@ -2286,6 +2299,14 @@ Eng. Khaled Mansour, MIDOR`;
       autoPushTimer = null;
       clearTimeout(supabasePushTimer);
       supabasePushTimer = null;
+
+      if (ISOLATED_TEST_MODE) {
+        state.sync.supabaseStatus = 'disabled';
+        state.sync.isSyncing = false;
+        updateHeaderSyncUI();
+        addDiagLog('warn', 'Isolated test mode: Supabase save disabled.');
+        return false;
+      }
 
       state.sync.isSyncing = true;
       state.sync.supabaseStatus = 'syncing';
@@ -3316,7 +3337,9 @@ Eng. Khaled Mansour, MIDOR`;
       if (autoCb) autoCb.checked = state.cfg.autoPushOnEdit;
 
       if (pill) {
-        if (state.sync.supabaseStatus === 'synced') {
+        if (ISOLATED_TEST_MODE) {
+          pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500"></span><span class="text-indigo-700">Isolated Test</span>`;
+        } else if (state.sync.supabaseStatus === 'synced') {
           pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-800">Synced • ${esc(state.sync.supabaseLastSynced)}</span>`;
         } else if (state.sync.supabaseStatus === 'syncing') {
           pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span><span class="text-indigo-700">Syncing...</span>`;
@@ -4857,39 +4880,110 @@ Eng. Khaled Mansour, MIDOR`;
       return String((form && form.to) || (form && form.company) || (row && row.Customer) || '').trim();
     }
 
+    function oimAccountCanonical(row, form) {
+      return String((row && row.Customer) || oimContactFactory(form, row) || '').trim();
+    }
+
+    function oimAccountAliases(row, form) {
+      const aliases = new Set();
+      const add = (value) => {
+        const k = crmKey(value);
+        if (k) aliases.add(k);
+      };
+      const rowKey = crmKey(row && row.Customer);
+      add(row && row.Customer);
+      add(row && row.Account);
+      (state.contacts || []).forEach(c => {
+        const sameRow = row && row._uid && String(c.Source_UID || '') === String(row._uid);
+        const sameFactory = rowKey && crmKey(c.Factory) === rowKey;
+        if (sameRow || sameFactory) {
+          add(c.Factory);
+          add(c.Company);
+        }
+      });
+      // Only fall back to the current form when the Tracker row has no account.
+      if (!aliases.size) {
+        add(form && form.to);
+        add(form && form.company);
+      }
+      return aliases;
+    }
+
+    function oimContactAccountValue(contactOrForm) {
+      const c = contactOrForm || {};
+      return String(c.Factory || c.factory || c.Company || c.company || c.to || c.customer || c.Customer || '').trim();
+    }
+
+    function oimContactMatchesAccount(contactOrForm, row, form) {
+      const account = oimContactAccountValue(contactOrForm);
+      if (!account) return { matches: true, reason: 'no-account' };
+      const accountKey = crmKey(account);
+      const aliases = oimAccountAliases(row, form || state.oim.form || {});
+      if (aliases.has(accountKey)) return { matches: true, reason: 'exact' };
+      // Soft containment helps "Abu Qir Fertilizers..." vs "Abu Qir" style names,
+      // but only when one side is specific enough.
+      for (const alias of aliases) {
+        if (alias.length >= 4 && accountKey.length >= 4 && (alias.includes(accountKey) || accountKey.includes(alias))) {
+          return { matches: true, reason: 'contains' };
+        }
+      }
+      return { matches: false, reason: 'mismatch', account, canonical: oimAccountCanonical(row, form) };
+    }
+
     function oimFormHasContactData(form) {
       // Factory/company are prefilled from Tracker. Only save a CRM row when
       // the user actually entered a contact detail beyond those defaults.
       return ['contactName', 'address', 'tel', 'fax'].some(k => String((form && form[k]) || '').trim());
     }
 
-    function findOimContactsForFactory(factory) {
+    function findOimContactsForFactory(factory, row) {
       const key = crmKey(factory);
       if (!key) return [];
+      const rowUid = row && row._uid ? String(row._uid) : '';
+      const rowKey = crmKey(row && row.Customer);
       return state.contacts
-        .filter(c => crmKey(c.Factory) === key || crmKey(c.Company) === key)
+        .filter(c => {
+          const sameFactory = crmKey(c.Factory) === key || crmKey(c.Company) === key;
+          if (!sameFactory) return false;
+          if (rowUid && c.Source_UID && String(c.Source_UID) !== rowUid) {
+            // Contacts can be reused across jobs for the same account, but never
+            // borrowed from a different account just because a name is similar.
+            const sameAccount = rowKey && (crmKey(c.Factory) === rowKey || crmKey(c.Company) === rowKey);
+            if (!sameAccount) return false;
+          }
+          return true;
+        })
         .sort((a, b) => String(b.Last_Used_At || b.Updated_At || '').localeCompare(String(a.Last_Used_At || a.Updated_At || '')));
     }
 
-    function applyOimContactToForm(contact, targetForm) {
-      if (!contact) return;
+    function applyOimContactToForm(contact, targetForm, row) {
+      if (!contact) return false;
       const form = targetForm || state.oim.form;
-      if (!form) return;
+      if (!form) return false;
+      const selectedRow = row || state.tracker.find(r => r._uid === state.oim.uid) || null;
+      const match = oimContactMatchesAccount(contact, selectedRow, form);
+      if (!match.matches) {
+        showToast(`Contact not applied: ${match.account || 'document company'} does not match ${match.canonical || 'the selected account'}.`, 'error');
+        return false;
+      }
       form.to = String(contact.Factory || contact.Company || form.to || '').trim();
       form.company = String(contact.Company || contact.Factory || '').trim();
       form.contactName = String(contact.Contact_Name || '').trim();
       form.address = String(contact.Address || '').trim();
       form.tel = String(contact.Tel || '').trim();
       form.fax = String(contact.Fax || '').trim();
+      return true;
     }
 
     function saveOimContactFromForm(options) {
       const opts = options || {};
       const form = state.oim.form || {};
       const row = state.tracker.find(r => r._uid === state.oim.uid);
-      if (!oimFormHasContactData(form)) return false;
+      if (!row || !oimFormHasContactData(form)) return false;
 
-      const factory = oimContactFactory(form, row);
+      // Always key the CRM contact by the selected Tracker account, never by a
+      // document company that may belong to a different customer.
+      const factory = oimAccountCanonical(row, form);
       const company = String(form.company || factory || '').trim();
       const contactName = String(form.contactName || '').trim();
       const address = String(form.address || '').trim();
@@ -4901,10 +4995,11 @@ Eng. Khaled Mansour, MIDOR`;
       if (!fk && !ck && !nk) return false;
 
       let idx = -1;
-      if (nk && fk) idx = state.contacts.findIndex(c => crmKey(c.Factory) === fk && crmKey(c.Contact_Name) === nk);
-      if (idx < 0 && nk && ck) idx = state.contacts.findIndex(c => crmKey(c.Company) === ck && crmKey(c.Contact_Name) === nk);
-      if (idx < 0 && !nk && fk && ck) idx = state.contacts.findIndex(c => crmKey(c.Factory) === fk && crmKey(c.Company) === ck && !crmKey(c.Contact_Name));
-      if (idx < 0 && nk && fk && ck) idx = state.contacts.findIndex(c => crmKey(c.Factory) === fk && !crmKey(c.Contact_Name) && crmKey(c.Company) === ck);
+      const sameAccount = c => crmKey(c.Factory) === fk;
+      if (nk && fk) idx = state.contacts.findIndex(c => sameAccount(c) && crmKey(c.Contact_Name) === nk);
+      if (idx < 0 && nk && fk && ck) idx = state.contacts.findIndex(c => sameAccount(c) && crmKey(c.Company) === ck && crmKey(c.Contact_Name) === nk);
+      if (idx < 0 && !nk && fk && ck) idx = state.contacts.findIndex(c => sameAccount(c) && crmKey(c.Company) === ck && !crmKey(c.Contact_Name));
+      if (idx < 0 && nk && fk && ck) idx = state.contacts.findIndex(c => sameAccount(c) && !crmKey(c.Contact_Name) && crmKey(c.Company) === ck);
 
       const now = new Date().toISOString();
       const existing = idx >= 0 ? state.contacts[idx] : null;
@@ -4921,7 +5016,7 @@ Eng. Khaled Mansour, MIDOR`;
         Fax: fax,
         Source_OIM: String(form.oimNumber || '').trim() || (existing ? existing.Source_OIM : ''),
         Source_Ref: String(form.offerRef || '').trim() || (existing ? existing.Source_Ref : ''),
-        Source_UID: state.oim.uid || (existing ? existing.Source_UID : ''),
+        Source_UID: existing ? (existing.Source_UID || row._uid) : row._uid,
         Updated_At: now,
         Last_Used_At: now
       }, idx >= 0 ? idx : state.contacts.length);
@@ -4937,7 +5032,8 @@ Eng. Khaled Mansour, MIDOR`;
       const contact = state.contacts.find(c => c.id === id || c.Contact_ID === id);
       if (!contact) return;
       if (!state.oim.uid || !state.oim.form || !Object.keys(state.oim.form).length) ensureOimSelection();
-      applyOimContactToForm(contact);
+      const row = state.tracker.find(r => r._uid === state.oim.uid) || null;
+      if (!applyOimContactToForm(contact, state.oim.form, row)) return;
       contact.Last_Used_At = new Date().toISOString();
       saveCurrentOimForm();
       saveDataLocal(true);
@@ -4947,8 +5043,8 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
     function renderOimContactSuggestions(row) {
-      const factory = oimContactFactory(state.oim.form || {}, row);
-      const contacts = findOimContactsForFactory(factory);
+      const factory = oimAccountCanonical(row, state.oim.form || {});
+      const contacts = findOimContactsForFactory(factory, row);
       const empty = `
         <section class="mt-5 bg-white rounded-2xl border border-slate-200 border-dashed p-5 shadow-2xs">
           <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -5010,8 +5106,8 @@ Eng. Khaled Mansour, MIDOR`;
       form.salesEngineer = salesEngineerInitials(row['Follow Up'] || '');
       form.preparedBy = salesEngineerInitials(row['Follow Up'] || '');
       form.objectOfSupply = String(row.Subject || '').trim();
-      const savedContacts = findOimContactsForFactory(String(row.Customer || '').trim());
-      if (savedContacts.length) applyOimContactToForm(savedContacts[0], form);
+      const savedContacts = findOimContactsForFactory(oimAccountCanonical(row, form), row);
+      if (savedContacts.length) applyOimContactToForm(savedContacts[0], form, row);
       return form;
     }
 
@@ -5033,7 +5129,8 @@ Eng. Khaled Mansour, MIDOR`;
       return form;
     }
 
-    function saveCurrentOimForm() {
+    function saveCurrentOimForm(options) {
+      const opts = options || {};
       if (!state.oim.uid || !state.oim.form || !Object.keys(state.oim.form).length) return false;
       const existing = findOimFormForUid(state.oim.uid);
       const rec = {};
@@ -5047,7 +5144,7 @@ Eng. Khaled Mansour, MIDOR`;
       normalized._rowNum = existing ? existing._rowNum : null;
       if (existing) state.oimForms[state.oimForms.indexOf(existing)] = normalized;
       else state.oimForms.push(normalized);
-      recordOimLearningIfNeeded();
+      if (opts.recordLearning !== false) recordOimLearningIfNeeded();
       saveDataLocal(true);
       return true;
     }
@@ -5164,12 +5261,21 @@ Eng. Khaled Mansour, MIDOR`;
     function handleOimDocumentUpload(type, input) {
       const file = input && input.files && input.files[0];
       if (!file) return;
+      const row = state.tracker.find(r => r._uid === state.oim.uid);
+      if (!row) {
+        showToast('Select a Tracker row before uploading documents.', 'info');
+        return;
+      }
 
       const finish = (doc) => {
-        state.oim.documents[type] = doc;
-        state.oim.extraction.message = `${oimDocumentLabel(type)} loaded: ${doc.name}`;
+        state.oim.documents[type] = {
+          ...doc,
+          sourceUid: row._uid,
+          sourceCustomer: row.Customer || ''
+        };
+        state.oim.extraction.message = `${oimDocumentLabel(type)} loaded for ${row.Customer || 'selected account'}: ${doc.name}`;
         renderAll();
-        showToast(`${oimDocumentLabel(type)} loaded.`, 'success');
+        showToast(`${oimDocumentLabel(type)} loaded for ${row.Customer || 'selected account'}.`, 'success');
       };
 
       const name = String(file.name || '').toLowerCase();
@@ -5257,9 +5363,21 @@ Eng. Khaled Mansour, MIDOR`;
       renderAll();
     }
 
-    function formatOimLearningExamples() {
-      const examples = Array.isArray(state.oim.learningExamples) ? state.oim.learningExamples.slice(0, 3) : [];
-      if (!examples.length) return 'No prior corrections yet.';
+    function formatOimLearningExamples(row, form) {
+      const accountKey = crmKey(oimAccountCanonical(row, form));
+      const aliases = oimAccountAliases(row, form);
+      const all = Array.isArray(state.oim.learningExamples) ? state.oim.learningExamples : [];
+      const examples = all.filter(ex => {
+        if (!accountKey) return true;
+        if (ex.accountKey) return ex.accountKey === accountKey || aliases.has(crmKey(ex.accountKey));
+        // Legacy examples have no account. Reuse them only when their own
+        // company/to values match this account, never as global corrections.
+        const corrected = ex.corrected && typeof ex.corrected === 'object' ? ex.corrected : {};
+        const extracted = ex.extracted && typeof ex.extracted === 'object' ? ex.extracted : {};
+        return [corrected.company, corrected.to, extracted.company, extracted.to]
+          .some(v => aliases.has(crmKey(v)));
+      }).slice(0, 3);
+      if (!examples.length) return 'No prior corrections for this account yet.';
       return examples.map((ex, idx) => {
         const extracted = ex.extracted && typeof ex.extracted === 'object' ? ex.extracted : {};
         const corrected = ex.corrected && typeof ex.corrected === 'object' ? ex.corrected : {};
@@ -5269,20 +5387,61 @@ Eng. Khaled Mansour, MIDOR`;
       }).join('\\n');
     }
 
-    function applyOimExtraction(extracted) {
+    function applyOimExtraction(extracted, context) {
       const form = state.oim.form;
-      if (!form || !extracted || typeof extracted !== 'object') return;
+      const row = state.tracker.find(r => r._uid === state.oim.uid) || null;
+      if (!form || !row || !extracted || typeof extracted !== 'object') return '';
+      if (context && context.uid && String(context.uid) !== String(state.oim.uid)) {
+        return 'Selection changed while extracting. Results were discarded.';
+      }
+
+      const source = Object.assign({}, extracted);
+      const contactKeys = ['to', 'company', 'contactName', 'address', 'tel', 'fax'];
+      const aliases = oimAccountAliases(row, form);
+      let warning = '';
+
+      // Validate every document account value against the selected Tracker
+      // account before touching contact fields. A contact from another customer
+      // must never be auto-applied or auto-saved onto this row.
+      const accountValues = [source.to, source.company, source.customer, source.Customer]
+        .map(v => String(v || '').trim())
+        .filter(Boolean);
+      if (contactKeys.some(k => String(source[k] || '').trim())) {
+        const mismatches = accountValues
+          .map(v => oimContactMatchesAccount({ Factory: v }, row, form))
+          .filter(m => !m.matches);
+        if (mismatches.length) {
+          contactKeys.forEach(k => { delete source[k]; });
+          warning = `Contact details were not applied: ${mismatches[0].account} does not match ${mismatches[0].canonical}.`;
+        } else if (!accountValues.length) {
+          // No company in the document: only accept a contact name when it is
+          // not already known under a different account.
+          const nameKey = crmKey(source.contactName);
+          const telKey = String(source.tel || '').replace(/\D+/g, '');
+          const conflict = nameKey ? state.contacts.find(c => {
+            if (crmKey(c.Contact_Name) !== nameKey) return false;
+            if (aliases.has(crmKey(c.Factory)) || aliases.has(crmKey(c.Company))) return false;
+            const contactTel = String(c.Tel || '').replace(/\D+/g, '');
+            return !telKey || (contactTel && contactTel === telKey);
+          }) : null;
+          if (conflict) {
+            contactKeys.forEach(k => { delete source[k]; });
+            warning = `Contact details were not applied: ${source.contactName} is already saved under another account.`;
+          }
+        }
+      }
+
       const allowed = new Set(OIM_FIELDS.map(f => f.key));
       OIM_FIELDS.forEach(f => {
-        const value = extracted[f.key];
+        const value = source[f.key];
         if (value === undefined || value === null) return;
         const text = String(value).trim();
         if (text) form[f.key] = text;
       });
       // Common aliases returned by the model.
-      Object.keys(extracted).forEach(key => {
+      Object.keys(source).forEach(key => {
         if (allowed.has(key) || !form.hasOwnProperty(key)) return;
-        const text = String(extracted[key] || '').trim();
+        const text = String(source[key] || '').trim();
         if (text) form[key] = text;
       });
 
@@ -5295,9 +5454,12 @@ Eng. Khaled Mansour, MIDOR`;
       if (!isEgp && !String(form.poDate || '').trim()) form.poDate = String(form.date || '').trim() || lastDayCurrentMonthDisplay();
       if (isEgp) form.euroRate = '';
 
-      saveCurrentOimForm();
-      saveOimContactFromForm({ silent: true });
+      // Persist the extracted draft without treating it as a user correction.
+      // recordOimLearningIfNeeded() runs only after the user edits the form.
+      saveCurrentOimForm({ recordLearning: false });
+      if (!warning) saveOimContactFromForm({ silent: true });
       saveDataLocal(true);
+      return warning;
     }
 
     async function extractOimDocuments() {
@@ -5311,12 +5473,32 @@ Eng. Khaled Mansour, MIDOR`;
         return false;
       }
 
+      const row = state.tracker.find(r => r._uid === state.oim.uid) || null;
+      if (!row) {
+        showToast('The selected Tracker row no longer exists.', 'error');
+        return false;
+      }
+      const sourceContext = { uid: row._uid, customer: row.Customer || '' };
+      const mismatchedDoc = ['quotation', 'po'].find(type => {
+        const doc = docs[type];
+        return doc && doc.sourceUid && String(doc.sourceUid) !== String(sourceContext.uid);
+      });
+      if (mismatchedDoc) {
+        const doc = docs[mismatchedDoc];
+        state.oim.extraction.message = `${oimDocumentLabel(mismatchedDoc)} was loaded for ${doc.sourceCustomer || 'another Tracker row'}. Select that row or clear the document.`;
+        showToast(state.oim.extraction.message, 'error');
+        renderAll();
+        return false;
+      }
+
       state.oim.extraction.loading = true;
       state.oim.extraction.message = 'Extracting document fields with Gemini...';
       renderAll();
 
       try {
         const parts = [{ text: `You are extracting fields for an Order Information Memo (OIM) from quotation and/or purchase-order documents.
+
+The selected Tracker account is: ${sourceContext.customer || '(blank)'}
 
 Return JSON only, using exactly these keys when a value is present; use an empty string when it is not present:
 ${OIM_FIELDS.map(f => `- ${f.key}: ${f.label} (${f.cell})`).join('\\n')}
@@ -5326,14 +5508,15 @@ Rules:
 - If a value is not in the documents, return "".
 - Dates must be DD/MM/YYYY.
 - Customer contact details must come from the PO/quotation contact block.
+- Contact details must belong to the selected Tracker account. If the document is for a different customer/account, leave all contact fields empty.
 - Principal/manufacturer, quantity, object of supply, amounts, currency, selling price, commission rate, delivery terms, payment terms, and remarks should be filled only when explicitly stated.
 - The top Date is usually the last day of the current month unless the document states otherwise.
 - If the PO is in a foreign currency, poDate defaults to the top Date when the PO does not state a date; euroRate should be filled only if stated.
 - If the PO is in EGP, do not fill euroRate; poDate should be the date stated in the PO.
 - OIM # must remain blank unless it is explicitly present.
 
-Prior corrections to learn from:
-${formatOimLearningExamples()}` }];
+Prior corrections to learn from this account only:
+${formatOimLearningExamples(row, state.oim.form)}` }];
         if (docs.quotation) {
           if (docs.quotation.base64) {
             parts.push({ inlineData: { mimeType: docs.quotation.mimeType || 'application/pdf', data: docs.quotation.base64 } });
@@ -5361,11 +5544,25 @@ ${formatOimLearningExamples()}` }];
         const text = await callGeminiAPI(payload);
         const cleaned = String(text || '').replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```\\s*$/i, '').trim();
         const extracted = JSON.parse(cleaned);
+
+        // The user may switch Tracker rows while Gemini is working. Never apply
+        // the response to a different row than the one the documents belong to.
+        if (String(state.oim.uid) !== String(sourceContext.uid)) {
+          state.oim.extraction.message = 'Tracker row changed while Gemini was extracting. Results were discarded.';
+          showToast(state.oim.extraction.message, 'info');
+          return false;
+        }
+
         state.oim.extraction.baseline = JSON.parse(JSON.stringify(state.oim.form || {}));
-        applyOimExtraction(extracted);
+        const warning = applyOimExtraction(extracted, sourceContext);
         state.oim.extraction.recorded = false;
-        state.oim.extraction.message = 'Fields filled from documents. Review and edit before downloading.';
-        showToast('OIM fields filled from Quotation/PO. Review before downloading.', 'success');
+        if (warning) {
+          state.oim.extraction.message = `Fields filled from documents, but ${warning} Review before downloading.`;
+          showToast(warning, 'error');
+        } else {
+          state.oim.extraction.message = 'Fields filled from documents. Review and edit before downloading.';
+          showToast('OIM fields filled from Quotation/PO. Review before downloading.', 'success');
+        }
         return true;
       } catch (err) {
         state.oim.extraction.message = `Extraction failed: ${err.message}`;
@@ -5380,6 +5577,8 @@ ${formatOimLearningExamples()}` }];
     function recordOimLearningIfNeeded() {
       const baseline = state.oim.extraction && state.oim.extraction.baseline;
       if (!baseline || (state.oim.extraction && state.oim.extraction.recorded)) return;
+      const row = state.tracker.find(r => r._uid === state.oim.uid) || null;
+      if (!row) return;
       const finalForm = state.oim.form || {};
       const changed = OIM_FIELDS.some(f => String(baseline[f.key] || '') !== String(finalForm[f.key] || ''));
       if (!changed) {
@@ -5388,8 +5587,17 @@ ${formatOimLearningExamples()}` }];
       }
       const corrected = {};
       OIM_FIELDS.forEach(f => { corrected[f.key] = String(finalForm[f.key] || ''); });
+      const docs = state.oim.documents || {};
       const example = {
         createdAt: new Date().toISOString(),
+        account: String(row.Customer || ''),
+        accountKey: crmKey(row.Customer),
+        sourceUid: row._uid,
+        sourceRef: String(finalForm.offerRef || ''),
+        documents: {
+          quotation: docs.quotation ? docs.quotation.name : '',
+          po: docs.po ? docs.po.name : ''
+        },
         extracted: baseline,
         corrected
       };
@@ -5412,6 +5620,7 @@ ${formatOimLearningExamples()}` }];
                 <p class="text-xs font-bold text-slate-800">${title}</p>
                 <p class="text-[11px] text-slate-500 mt-0.5">${hint}</p>
                 ${doc ? `<p class="text-[11px] font-mono text-emerald-700 mt-2 truncate" title="${esc(doc.name)}">${esc(doc.name)} (${Math.round((doc.size || 0) / 1024)} KB)</p>` : '<p class="text-[11px] text-slate-400 mt-2">No file loaded.</p>'}
+                ${doc && doc.sourceCustomer ? `<p class="text-[10px] text-slate-500 mt-1">Loaded for: <span class="font-semibold">${esc(doc.sourceCustomer)}</span></p>` : ''}
               </div>
               ${doc ? `<button onclick="clearOimDocument('${type}')" class="shrink-0 px-2 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-bold text-slate-600 hover:bg-slate-100">Clear</button>` : ''}
             </div>
