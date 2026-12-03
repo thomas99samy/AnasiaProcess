@@ -1095,7 +1095,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">F: Date Acquired</label>
-            <input id="rec_dateAcq" type="text" placeholder="DD/MM/YYYY or YYYY-MM-DD" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
+            <input id="rec_dateAcq" type="text" placeholder="DD/MMM/YYYY or YYYY-MM-DD" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">K: Account</label>
@@ -1115,14 +1115,19 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">I: Follow Up Date</label>
             <div class="relative">
-              <input id="rec_fuDate" type="text" placeholder="DD/MM/YYYY or YYYY-MM-DD" class="w-full pl-3 pr-14 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
+              <input id="rec_fuDate" type="text" placeholder="DD/MMM/YYYY or YYYY-MM-DD" class="w-full pl-3 pr-14 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
               <button type="button" onclick="setFollowUpToday()" title="Set follow-up date to today" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[10px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200">Today</button>
             </div>
           </div>
           <div class="sm:col-span-3">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">J: Follow Up Comment</label>
-            <textarea id="rec_comment" rows="4" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
-            <p class="mt-1 text-[10px] leading-snug text-slate-500">Old comments stay here. Type below them; each new note is saved with today's date.</p>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-700">J: Comment History</label>
+              <span class="text-[10px] text-slate-400">oldest first</span>
+            </div>
+            <div id="rec_commentHistory" class="mb-2 max-h-40 overflow-y-auto space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2"></div>
+            <label for="rec_comment" class="block text-xs font-semibold text-slate-700 mb-1">New Follow Up Comment</label>
+            <textarea id="rec_comment" rows="3" placeholder="Type a new comment. It moves to history when you save the record." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+            <p class="mt-1 text-[10px] leading-snug text-slate-500">Saved comments appear above with their date. Use Edit to fix an older note.</p>
           </div>
         </div>
 
@@ -1149,7 +1154,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">O: OIM Date</label>
-            <input id="rec_oimDate" type="text" placeholder="DD/MM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono">
+            <input id="rec_oimDate" type="text" placeholder="DD/MMM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono">
           </div>
         </div>
 
@@ -1193,7 +1198,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">OIM Date (Col O)</label>
-            <input id="comm_oimDate" type="text" placeholder="DD/MM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-emerald-500 outline-none">
+            <input id="comm_oimDate" type="text" placeholder="DD/MMM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-mono focus:ring-2 focus:ring-emerald-500 outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Job Status (Col G)</label>
@@ -1318,7 +1323,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-700 mb-1">Object Description</label><input id="ib_desc" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none"></div>
           <div><label class="block text-xs font-semibold text-slate-700 mb-1">Type Code</label><input id="ib_type" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none font-mono"></div>
           <div><label class="block text-xs font-semibold text-slate-700 mb-1">Serial Number</label><input id="ib_serial" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none font-mono"></div>
-          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Installed Date</label><input id="ib_installed" type="text" placeholder="DD/MM/YYYY or YYYY-MM-DD" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none font-mono"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Installed Date</label><input id="ib_installed" type="text" placeholder="DD/MMM/YYYY or YYYY-MM-DD" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none font-mono"></div>
         </div>
 
         <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
@@ -1346,11 +1351,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <div class="sm:col-span-3 text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
             <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Service, spares and shutdown history
           </div>
-          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Last Serviced</label><input id="ib_serviced" type="text" placeholder="DD/MM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
-          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Last Parts Change</label><input id="ib_partsDate" type="text" placeholder="DD/MM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Last Serviced</label><input id="ib_serviced" type="text" placeholder="DD/MMM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Last Parts Change</label><input id="ib_partsDate" type="text" placeholder="DD/MMM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
           <div><label class="block text-xs font-semibold text-slate-700 mb-1">Parts Changed</label><input id="ib_parts" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none"></div>
-          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Last Shutdown</label><input id="ib_lastShutdown" type="text" placeholder="DD/MM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
-          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Next Shutdown</label><input id="ib_nextShutdown" type="text" placeholder="DD/MM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Last Shutdown</label><input id="ib_lastShutdown" type="text" placeholder="DD/MMM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Next Shutdown</label><input id="ib_nextShutdown" type="text" placeholder="DD/MMM/YYYY" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none font-mono"></div>
           <div class="sm:col-span-3"><label class="block text-xs font-semibold text-slate-700 mb-1">Notes</label><textarea id="ib_notes" rows="2" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none"></textarea></div>
         </div>
 
@@ -1448,7 +1453,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     const STORAGE_DATA_KEY = ISOLATED_TEST_MODE ? 'thomas_sb_data_v3_isolated' : 'thomas_sb_data_v3';
     const STORAGE_CFG_KEY = ISOLATED_TEST_MODE ? 'thomas_sb_cfg_v3_isolated' : 'thomas_sb_cfg_v3';
     const PREVIEW_MODE = ISOLATED_TEST_MODE;
-    const APP_VERSION = '1.0.0';
+    const APP_VERSION = '1.2.1';
 
     // OIM document template supplied by the user. Kept embedded so the download
     // keeps the original Excel formatting, borders, formulas and signature block.
@@ -1468,7 +1473,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     const OIM_FIELDS = [
       { key: 'oimNumber', label: 'OIM #', cell: 'A3', type: 'text', section: 'header', placeholder: 'Leave blank if not issued yet' },
       { key: 'mc', label: 'M&C', cell: 'A4', type: 'text', section: 'header', placeholder: '' },
-      { key: 'date', label: 'Date', cell: 'B6', type: 'text', section: 'header', placeholder: 'DD/MM/YYYY' },
+      { key: 'date', label: 'Date', cell: 'B6', type: 'text', section: 'header', placeholder: 'DD/MMM/YYYY' },
       { key: 'offerRef', label: 'Offer Ref.', cell: 'H6', type: 'text', section: 'header', placeholder: 'Quotation / opportunity reference' },
       { key: 'supplier', label: 'Supplier', cell: 'B7', type: 'text', section: 'header', placeholder: '' },
       { key: 'principalHeader', label: 'Principal', cell: 'H7', type: 'text', section: 'header', placeholder: '' },
@@ -1486,7 +1491,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       { key: 'objectOfSupply', label: 'Object of Supply', cell: 'B21', type: 'text', section: 'project', placeholder: '' },
       { key: 'sampleForTrial', label: 'Sample for Trial', cell: 'B22', type: 'text', section: 'project', placeholder: '' },
 
-      { key: 'poDate', label: 'Date of P.O / D.P / L.C', cell: 'B25', type: 'text', section: 'payment', placeholder: 'DD/MM/YYYY' },
+      { key: 'poDate', label: 'Date of P.O / D.P / L.C', cell: 'B25', type: 'text', section: 'payment', placeholder: 'DD/MMM/YYYY' },
       { key: 'exAmount', label: 'Ex-Amount', cell: 'D26', type: 'number', section: 'payment', placeholder: '0.00' },
       { key: 'currency', label: 'Currency', cell: 'H26', type: 'text', section: 'payment', placeholder: 'EURO' },
       { key: 'sellingPrice', label: 'Selling Price', cell: 'B27', type: 'number', section: 'payment', placeholder: '0.00' },
@@ -1860,7 +1865,7 @@ Eng. Khaled Mansour, MIDOR`;
         trackerUid: String(m.trackerUid || m.tracker_uid || m.Tracker_UID || ''),
         author: String(m.author || ''),
         commentText: String(m.commentText || m.comment_text || m.Comment_Text || m.Text || ''),
-        createdAt: String(m.createdAt || m.created_at || m.Created_At || new Date().toISOString()),
+        createdAt: String(m.createdAt || m.created_at || m.Created_At || ''),
         legacyImported: m.legacyImported === true || m.legacy_imported === true
       };
     }
@@ -2917,16 +2922,39 @@ Eng. Khaled Mansour, MIDOR`;
     }
 
 
-    // Flexible date parser for mixed tracker formats (YYYY-MM-DD, DD/MM/YYYY)
+    // Display dates as DD/MMM/YYYY (22/Nov/2026). The month name removes any
+    // DD/MM vs MM/DD doubt. Parsers still accept the older numeric format.
+    const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTH_INDEX = {
+      jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+      jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12
+    };
+
+    function monthNumberOf(token) {
+      const raw = String(token || '').trim();
+      if (/^\d{1,2}$/.test(raw)) {
+        const n = parseInt(raw, 10);
+        return n >= 1 && n <= 12 ? n : 0;
+      }
+      return MONTH_INDEX[raw.slice(0, 4).toLowerCase()] || MONTH_INDEX[raw.slice(0, 3).toLowerCase()] || 0;
+    }
+
+    // Flexible date parser: YYYY-MM-DD, DD/MM/YYYY, DD/MMM/YYYY.
     function parseTrackerDate(val) {
       if (!val) return null;
-      const s = val.trim();
+      const s = String(val).trim();
       if (!s) return null;
-      const m1 = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-      if (m1) return new Date(parseInt(m1[1],10), parseInt(m1[2],10)-1, parseInt(m1[3],10));
-      const m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-      if (m2) return new Date(parseInt(m2[3],10), parseInt(m2[2],10)-1, parseInt(m2[1],10));
-      return null;
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (m) return new Date(parseInt(m[1],10), parseInt(m[2],10)-1, parseInt(m[3],10));
+      m = s.match(/^(\d{1,2})\/(\d{1,2}|[A-Za-z]{3,9})\/(\d{4})$/);
+      if (!m) return null;
+      const day = parseInt(m[1], 10);
+      const month = monthNumberOf(m[2]);
+      const year = parseInt(m[3], 10);
+      if (!month) return null;
+      const d = new Date(year, month - 1, day);
+      if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
+      return d;
     }
 
     // Convert either supported display format back to YYYY-MM-DD for <input type="date">.
@@ -2945,18 +2973,18 @@ Eng. Khaled Mansour, MIDOR`;
       return Math.round((today - d) / 86400000);
     }
 
-    // Render any date value as DD/MM/YYYY. Safe fallback: returns trimmed original if unparseable.
+    // Render any date value as DD/MMM/YYYY. Safe fallback: returns trimmed original if unparseable.
     function normalizeDateDisplay(val) {
       if (!val) return '';
       const d = parseTrackerDate(val);
       if (!d) return String(val).trim();
       const dd = String(d.getDate()).padStart(2, '0');
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const mmm = MONTH_ABBR[d.getMonth()];
       const yyyy = d.getFullYear();
-      return `${dd}/${mm}/${yyyy}`;
+      return `${dd}/${mmm}/${yyyy}`;
     }
 
-    // Normalize every date field across tracker + events to DD/MM/YYYY
+    // Normalize every date field across tracker + events to DD/MMM/YYYY
     function normalizeAllDates() {
       state.tracker.forEach(r => {
         r['Date Acquired'] = normalizeDateDisplay(r['Date Acquired']);
@@ -3048,13 +3076,13 @@ Eng. Khaled Mansour, MIDOR`;
 
         if (yr >= 2027) {
           // e.g., 2027-03-11 (Airliquid Sokhna) -> 11/11/2026
-          fix[field] = '11/11/2026';
-          notes.push(`${field}: ${val} → 11/11/2026`);
+          fix[field] = '11/Nov/2026';
+          notes.push(`${field}: ${val} → 11/Nov/2026`);
         } else if (yr === 2026 && dy === 11 && mo <= 10) {
           // Day=11 and Month 01..10 is classic dd/mm/yyyy parsed as mm/dd/yyyy (Nov 2026 dates stored as Jan/Feb/Mar/Aug/Oct 11)
           const dd = String(mo).padStart(2, '0');
-          fix[field] = `${dd}/11/2026`;
-          notes.push(`${field}: ${val} → ${dd}/11/2026`);
+          fix[field] = `${dd}/Nov/2026`;
+          notes.push(`${field}: ${val} → ${dd}/Nov/2026`);
         }
       };
 
@@ -3125,7 +3153,7 @@ Eng. Khaled Mansour, MIDOR`;
       }
       saveDataLocal(true);
       renderAll();
-      showToast(`Auto-fixed flipped dates across ${count} rows (standardized to DD/MM/YYYY).`, 'success');
+      showToast(`Auto-fixed flipped dates across ${count} rows (standardized to DD/MMM/YYYY).`, 'success');
     }
 
     // =========================================================================
@@ -5079,7 +5107,7 @@ Eng. Khaled Mansour, MIDOR`;
                 </div>
                 <p class="text-[11px] text-slate-600 mt-2 truncate">${esc(c.Tel || 'No tel saved')}${c.Fax ? ' • Fax ' + esc(c.Fax) : ''}</p>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">${esc(c.Address || 'No address saved')}</p>
-                <p class="text-[10px] text-slate-400 mt-2 font-mono">Last used ${esc(String(c.Last_Used_At || c.Updated_At || '').slice(0, 10))}</p>
+                <p class="text-[10px] text-slate-400 mt-2 font-mono">Last used ${esc(normalizeDateDisplay(String(c.Last_Used_At || c.Updated_At || '').slice(0, 10)))}</p>
               </div>
             `).join('')}
           </div>
@@ -5103,7 +5131,7 @@ Eng. Khaled Mansour, MIDOR`;
 
       const todayText = normalizeDateDisplay(todayISO());
       form.oimNumber = String(row['OIM #'] || '').trim();
-      form.date = String(row['OIM Date'] || '').trim() || todayText;
+      form.date = normalizeDateDisplay(String(row['OIM Date'] || '').trim()) || todayText;
       form.offerRef = String(row.Opportunity || row['RFQ/PR'] || '').trim();
       form.to = String(row.Customer || '').trim();
       form.company = String(row.Customer || '').trim();
@@ -5510,7 +5538,7 @@ ${OIM_FIELDS.map(f => `- ${f.key}: ${f.label} (${f.cell})`).join('\\n')}
 Rules:
 - Never invent values, especially OIM #, prices, quantities, dates, contact details, PO numbers, or invoice numbers.
 - If a value is not in the documents, return "".
-- Dates must be DD/MM/YYYY.
+- Dates must be DD/MMM/YYYY, e.g. 22/Nov/2026. Never MM/DD/YYYY.
 - Customer contact details must come from the PO/quotation contact block.
 - Contact details must belong to the selected Tracker account. If the document is for a different customer/account, leave all contact fields empty.
 - Principal/manufacturer, quantity, object of supply, amounts, currency, selling price, commission rate, delivery terms, payment terms, and remarks should be filled only when explicitly stated.
@@ -5908,7 +5936,7 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
                   </td>
                   <td class="px-3 py-3 font-mono text-slate-600">${esc(c.Tel || '—')}${c.Fax ? ' / ' + esc(c.Fax) : ''}</td>
                   <td class="px-3 py-3 text-slate-500">${esc(c.Source_OIM || c.Source_Ref || 'Manual')}</td>
-                  <td class="px-3 py-3 font-mono text-slate-400">${esc(String(c.Last_Used_At || c.Updated_At || '').slice(0, 10))}</td>
+                  <td class="px-3 py-3 font-mono text-slate-400">${esc(normalizeDateDisplay(String(c.Last_Used_At || c.Updated_At || '').slice(0, 10)))}</td>
                   <td class="px-3 py-3">
                     <div class="flex items-center justify-end gap-1.5">
                       <button onclick="useCrmContactInOim('${esc(c.id)}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Use in OIM</button>
@@ -6149,7 +6177,7 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
                         </div>
                       </td>
                       <td class="py-3 px-3">
-                        <input type="text" value="${esc(normalizeDateDisplay(r['OIM Date']))}" onchange="inlineEditTracker('${r._uid}','OIM Date',this.value)" placeholder="DD/MM/YYYY" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
+                        <input type="text" value="${esc(normalizeDateDisplay(r['OIM Date']))}" onchange="inlineEditTracker('${r._uid}','OIM Date',this.value)" placeholder="DD/MMM/YYYY" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none" />
                       </td>
                       <td class="py-3 px-4 text-right whitespace-nowrap">${statePill}</td>
                     </tr>
@@ -6733,7 +6761,8 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
     function inlineEditTracker(uid, field, value) {
       const r = state.tracker.find(x => x._uid === uid);
       if (!r) return;
-      r[field] = String(value ?? '').trim();
+      const raw = String(value ?? '').trim();
+      r[field] = ['Date Acquired', 'Follow Up Date', 'OIM Date'].includes(field) ? normalizeDateDisplay(raw) : raw;
       saveDataLocal(true);
       renderAll();
     }
@@ -6755,14 +6784,221 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
       fillSelect('rec_status', options, options.includes(current) ? current : options[0]);
     }
 
-    // Keep the full comment history in the existing Follow Up Comment cell.
-    // Earlier undated notes stay untouched; each newly added note is appended with a date.
-    function appendDatedComment(previous, added, dateStr) {
-      const oldText = String(previous || '').replace(/\s+$/, '');
-      const newText = String(added || '').trim();
-      if (!newText) return oldText;
-      const entry = `[${dateStr}] ${newText}`;
-      return oldText ? `${oldText}\n\n${entry}` : entry;
+    // Comment history helpers. Undated legacy notes use the row's follow-up date.
+    let activeCommentEditId = '';
+    let commentHistoryExpanded = false;
+
+    function formatCommentDate(value, fallback) {
+      const parse = (input) => {
+        const raw = String(input || '').trim();
+        if (!raw) return null;
+        let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (m) return { day: parseInt(m[3], 10), month: parseInt(m[2], 10), year: parseInt(m[1], 10) };
+        m = raw.match(/^(\d{1,2})\/(\d{1,2}|[A-Za-z]{3,9})\/(\d{4})$/);
+        if (!m) return null;
+        const month = monthNumberOf(m[2]);
+        if (!month) return null;
+        return { day: parseInt(m[1], 10), month, year: parseInt(m[3], 10) };
+      };
+      const p = parse(value) || parse(fallback);
+      if (!p) return 'No date';
+      return `${String(p.day).padStart(2, '0')}/${MONTH_ABBR[p.month - 1]}/${p.year}`;
+    }
+
+    function commentDateForDisplay(comment, fallback) {
+      const c = comment && typeof comment === 'object' ? comment : {};
+      const raw = String(c.createdAt || '').trim();
+      const time = raw.match(/T(\d{2}):(\d{2}):(\d{2})/);
+      const importTime = c.legacyImported === true && time && (time[1] !== '00' || time[2] !== '00' || time[3] !== '00');
+      return formatCommentDate(importTime ? '' : raw, fallback);
+    }
+
+    function formatCommentCellFromHistory(entries, fallbackDate) {
+      return (Array.isArray(entries) ? entries : [])
+        .map(entry => {
+          const text = String((entry && entry.commentText) || '').trim();
+          return text ? `[${commentDateForDisplay(entry, fallbackDate)}] ${text}` : '';
+        })
+        .filter(Boolean)
+        .join('\n\n');
+    }
+
+    function parseLegacyCommentText(cell, uid) {
+      const source = String(cell || '');
+      if (!source.trim()) return [];
+      const lines = source.split('\n');
+      const entries = [];
+      let prefix = '';
+      let current = null;
+
+      function pushCurrent() {
+        if (current) {
+          entries.push({ createdAt: current.createdAt, text: current.text.replace(/\s+$/, '') });
+          current = null;
+        }
+      }
+
+      for (const line of lines) {
+        const m = /^\s*\[(\d{1,2}\/(?:\d{1,2}|[A-Za-z]{3,9})\/\d{4})\]\s*(.*)$/.exec(line);
+        if (m) {
+          pushCurrent();
+          current = { createdAt: m[1], text: m[2] };
+        } else if (current) {
+          current.text += '\n' + line;
+        } else {
+          prefix += line + '\n';
+        }
+      }
+      pushCurrent();
+      if (prefix.trim()) entries.unshift({ createdAt: '', text: prefix.replace(/\s+$/, '') });
+      return entries.map((entry, idx) => ({
+        id: 'cmt_legacy_' + uid + '_' + idx,
+        trackerUid: String(uid),
+        author: '',
+        commentText: entry.text,
+        createdAt: entry.createdAt,
+        legacyImported: true
+      }));
+    }
+
+    function getCommentHistory(uid) {
+      if (!uid) return [];
+      const row = state.tracker.find(x => x._uid === uid);
+      const fallbackDate = row ? row['Follow Up Date'] : '';
+      const derived = parseLegacyCommentText(row ? row['Follow Up Comment'] : '', uid);
+      const explicit = state.trackerComments.filter(c => c && c.trackerUid === uid && String(c.commentText || '').trim());
+      const seen = new Set();
+      const out = [];
+      function addComment(comment) {
+        const text = String(comment.commentText || '').trim();
+        if (!text) return;
+        const key = commentDateForDisplay(comment, fallbackDate) + '\u0000' + text;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(comment);
+      }
+      // Real rows win so their stable ids reach the Edit button.
+      explicit.forEach(addComment);
+      derived.forEach(addComment);
+      return sortCommentEntries(out, fallbackDate);
+    }
+
+    function sortCommentEntries(comments, fallbackDate) {
+      const list = Array.isArray(comments) ? comments.slice() : [];
+      const order = new Map();
+      list.forEach((comment, idx) => order.set(comment, idx));
+      // Chronological order keeps the newest note at the bottom, next to the input.
+      list.sort((a, b) => {
+        const da = parseTrackerDate(commentDateForDisplay(a, fallbackDate));
+        const db = parseTrackerDate(commentDateForDisplay(b, fallbackDate));
+        const ta = da ? da.getTime() : Number.MAX_SAFE_INTEGER;
+        const tb = db ? db.getTime() : Number.MAX_SAFE_INTEGER;
+        return ta - tb || order.get(a) - order.get(b);
+      });
+      return list;
+    }
+
+    function visibleCommentEntries(comments, expanded) {
+      const list = Array.isArray(comments) ? comments : [];
+      if (expanded || list.length <= 2) return list.slice();
+      return list.slice(-2);
+    }
+
+    function materializeLegacyComments(uid) {
+      const row = state.tracker.find(x => x._uid === uid);
+      if (!row) return;
+      const fallbackDate = row['Follow Up Date'];
+      const existing = new Set(state.trackerComments
+        .filter(c => c && c.trackerUid === uid)
+        .map(c => commentDateForDisplay(c, fallbackDate) + '\u0000' + String(c.commentText || '').trim()));
+      parseLegacyCommentText(row['Follow Up Comment'], uid).forEach(comment => {
+        const key = commentDateForDisplay(comment, fallbackDate) + '\u0000' + String(comment.commentText || '').trim();
+        if (existing.has(key)) return;
+        existing.add(key);
+        state.trackerComments.push(comment);
+      });
+    }
+
+    function renderCommentHistory(uid) {
+      const el = document.getElementById('rec_commentHistory');
+      if (!el) return;
+      const row = uid ? state.tracker.find(x => x._uid === uid) : null;
+      const fallbackDate = row ? row['Follow Up Date'] : '';
+      const comments = getCommentHistory(uid);
+      if (!comments.length) {
+        el.innerHTML = '<div class="text-[11px] text-slate-400">No comments yet.</div>';
+        return;
+      }
+      const visible = visibleCommentEntries(comments, commentHistoryExpanded);
+      const hiddenCount = comments.length - visible.length;
+      const moreButton = comments.length > 2
+        ? `<button type="button" onclick="toggleCommentHistory()" class="mb-1.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-500 hover:text-indigo-600 hover:bg-indigo-50">${commentHistoryExpanded ? 'Hide older comments' : `Show ${hiddenCount} older comment${hiddenCount === 1 ? '' : 's'}`}</button>`
+        : '';
+      el.innerHTML = moreButton + visible.map(c => {
+        const date = commentDateForDisplay(c, fallbackDate);
+        const text = String(c.commentText || '').trim();
+        if (activeCommentEditId === c.id) {
+          return `<div class="rounded-lg border border-indigo-200 bg-white p-2">
+            <div class="mb-1 font-mono text-[10px] text-slate-400">[${esc(date)}]</div>
+            <textarea id="rec_commentEdit" rows="3" class="w-full px-2 py-1 text-[11px] rounded-lg border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500">${esc(text)}</textarea>
+            <div class="mt-1 flex justify-end gap-1.5">
+              <button type="button" onclick="cancelTrackerCommentEdit()" class="px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancel</button>
+              <button type="button" onclick="saveTrackerCommentEdit()" class="px-2 py-1 rounded-lg text-[10px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Save</button>
+            </div>
+          </div>`;
+        }
+        return `<div class="flex items-start gap-2 rounded-lg border border-slate-200 bg-white/80 px-2 py-1.5">
+          <span class="shrink-0 mt-0.5 font-mono text-[10px] text-slate-400">[${esc(date)}]</span>
+          <span class="flex-1 whitespace-pre-line text-[11px] leading-snug text-slate-500">${esc(text)}</span>
+          <button type="button" onclick="editTrackerComment('${esc(c.id)}')" class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-slate-400 hover:text-indigo-600 hover:bg-indigo-50" title="Edit this comment">Edit</button>
+        </div>`;
+      }).join('');
+    }
+
+    function editTrackerComment(id) {
+      activeCommentEditId = String(id || '');
+      const uid = document.getElementById('rec_id').value;
+      materializeLegacyComments(uid);
+      // An older edited comment must be visible even while the list is collapsed.
+      const visible = visibleCommentEntries(getCommentHistory(uid), commentHistoryExpanded);
+      if (!visible.some(c => c.id === activeCommentEditId)) commentHistoryExpanded = true;
+      renderCommentHistory(uid);
+    }
+
+    function toggleCommentHistory() {
+      commentHistoryExpanded = !commentHistoryExpanded;
+      renderCommentHistory(document.getElementById('rec_id').value);
+    }
+
+    function cancelTrackerCommentEdit() {
+      activeCommentEditId = '';
+      const uid = document.getElementById('rec_id').value;
+      renderCommentHistory(uid);
+    }
+
+    function saveTrackerCommentEdit() {
+      const uid = document.getElementById('rec_id').value;
+      const comment = state.trackerComments.find(c => c && c.id === activeCommentEditId && c.trackerUid === uid);
+      const input = document.getElementById('rec_commentEdit');
+      const text = input ? input.value.trim() : '';
+      if (!comment) return;
+      if (!text) {
+        showToast('Comment cannot be empty.', 'error');
+        return;
+      }
+      comment.commentText = text;
+      const row = state.tracker.find(x => x._uid === uid);
+      if (row) {
+        // Every derived legacy entry was materialized when Edit was opened, so the
+        // explicit rows now hold the full, corrected history.
+        const explicit = state.trackerComments.filter(c => c && c.trackerUid === uid && String(c.commentText || '').trim());
+        row['Follow Up Comment'] = formatCommentCellFromHistory(sortCommentEntries(explicit, row['Follow Up Date']), row['Follow Up Date']);
+      }
+      activeCommentEditId = '';
+      renderCommentHistory(uid);
+      saveDataLocal(true);
+      renderAll();
+      showToast('Comment updated.', 'success');
     }
 
     function addTrackerComment(trackerUid, text, createdAt) {
@@ -6781,23 +7017,15 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
 
     function savedCommentWithHistory(uid, typedComment) {
       const row = uid ? state.tracker.find(x => x._uid === uid) : null;
-      const previous = String((row && row['Follow Up Comment']) || '').trim();
+      if (!row) return String(typedComment || '').trim();
       const typed = String(typedComment || '').trim();
-      const today = normalizeDateDisplay(todayISO());
-      const nowIso = todayISO() + 'T00:00:00.000Z';
-      if (!previous) {
-        if (typed) addTrackerComment(uid, typed, nowIso);
-        return appendDatedComment('', typed, today);
+      if (typed) {
+        const existing = getCommentHistory(uid);
+        const duplicate = existing.some(c => String(c.commentText || '').trim() === typed);
+        if (!duplicate) addTrackerComment(uid, typed, todayISO() + 'T00:00:00.000Z');
       }
-      if (typed === previous) return previous;
-      if (typed.startsWith(previous)) {
-        const added = typed.slice(previous.length).trim();
-        if (added) addTrackerComment(uid, added, nowIso);
-        return added ? appendDatedComment(previous, added, today) : previous;
-      }
-      // If older text was changed, keep it and log the entire edited version as a new note.
-      if (typed) addTrackerComment(uid, typed, nowIso);
-      return appendDatedComment(previous, typed, today);
+      // Rebuild the whole cell so every stored comment uses the current DD/MMM/YYYY format.
+      return formatCommentCellFromHistory(getCommentHistory(uid), row['Follow Up Date']);
     }
 
     function openRecordModal(uid) {
@@ -6808,15 +7036,13 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
       document.getElementById('rec_opp').value = r ? r.Opportunity : '';
       document.getElementById('rec_customer').value = r ? r.Customer : '';
       document.getElementById('rec_subject').value = r ? r.Subject : '';
-      document.getElementById('rec_dateAcq').value = r ? r['Date Acquired'] : '24/11/2026';
-      const now = new Date();
-      const todayStr = String(now.getDate()).padStart(2,'0') + '/' + String(now.getMonth()+1).padStart(2,'0') + '/' + now.getFullYear();
-      document.getElementById('rec_fuDate').value = r ? r['Follow Up Date'] : todayStr;
-      document.getElementById('rec_comment').value = r ? r['Follow Up Comment'] : '';
+      document.getElementById('rec_dateAcq').value = r ? normalizeDateDisplay(r['Date Acquired']) : '24/Nov/2026';
+      document.getElementById('rec_fuDate').value = r ? normalizeDateDisplay(r['Follow Up Date']) : normalizeDateDisplay(todayISO());
+      document.getElementById('rec_comment').value = '';
       document.getElementById('rec_po').value = r ? r['PO #'] : '';
       document.getElementById('rec_invoiceNo').value = r ? r['Invoice #'] : '';
       document.getElementById('rec_oimNo').value = r ? r['OIM #'] : '';
-      document.getElementById('rec_oimDate').value = r ? r['OIM Date'] : '';
+      document.getElementById('rec_oimDate').value = r ? normalizeDateDisplay(r['OIM Date']) : '';
 
       fillSelect('rec_type', state.lists.type, r ? r.Type : 'Spares');
       fillSelect('rec_account', state.lists.account, r ? r.Account : 'Mark');
@@ -6824,6 +7050,9 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
       fillSelect('rec_followUp', state.lists.followUp, r ? r['Follow Up'] : '');
 
       openModal('recordModal');
+      activeCommentEditId = '';
+      commentHistoryExpanded = false;
+      renderCommentHistory(uid);
     }
 
     function saveRecordForm(e) {
@@ -6835,16 +7064,16 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
         'Subject': document.getElementById('rec_subject').value.trim(),
         'Customer': document.getElementById('rec_customer').value.trim(),
         'Type': document.getElementById('rec_type').value,
-        'Date Acquired': document.getElementById('rec_dateAcq').value.trim(),
+        'Date Acquired': normalizeDateDisplay(document.getElementById('rec_dateAcq').value.trim()),
         'Status': document.getElementById('rec_status').value,
         'Follow Up': document.getElementById('rec_followUp').value,
-        'Follow Up Date': document.getElementById('rec_fuDate').value.trim(),
-        'Follow Up Comment': savedCommentWithHistory(uid, document.getElementById('rec_comment').value),
+        'Follow Up Date': normalizeDateDisplay(document.getElementById('rec_fuDate').value.trim()),
+        'Follow Up Comment': uid ? savedCommentWithHistory(uid, document.getElementById('rec_comment').value) : '',
         'Account': document.getElementById('rec_account').value,
         'PO #': document.getElementById('rec_po').value.trim(),
         'Invoice #': document.getElementById('rec_invoiceNo').value.trim(),
         'OIM #': document.getElementById('rec_oimNo').value.trim(),
-        'OIM Date': document.getElementById('rec_oimDate').value.trim()
+        'OIM Date': normalizeDateDisplay(document.getElementById('rec_oimDate').value.trim())
       };
 
       if (uid) {
@@ -6855,7 +7084,10 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
         const newRow = normalizeTrackerRow(payload, state.tracker.length);
         state.tracker.unshift(newRow);
         const typedComment = document.getElementById('rec_comment').value.trim();
-        if (typedComment) addTrackerComment(newRow._uid, typedComment, todayISO() + 'T00:00:00.000Z');
+        if (typedComment) {
+          addTrackerComment(newRow._uid, typedComment, todayISO() + 'T00:00:00.000Z');
+          newRow['Follow Up Comment'] = formatCommentCellFromHistory(getCommentHistory(newRow._uid), newRow['Follow Up Date']);
+        }
         showToast(`Added ${payload.Customer} to Tracker.`, 'success');
       }
       saveDataLocal(true);
@@ -6871,7 +7103,7 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
       document.getElementById('comm_po').value = r['PO #'] || '';
       document.getElementById('comm_invoiceNo').value = r['Invoice #'] || '';
       document.getElementById('comm_oimNo').value = r['OIM #'] || '';
-      document.getElementById('comm_oimDate').value = r['OIM Date'] || '';
+      document.getElementById('comm_oimDate').value = normalizeDateDisplay(r['OIM Date'] || '');
       fillSelect('comm_status', statusOptionsForRow(r), r.Status);
       openModal('commissionModal');
     }
@@ -6888,7 +7120,7 @@ ${formatOimLearningExamples(row, state.oim.form)}` }];
       r['PO #'] = document.getElementById('comm_po').value.trim();
       r['Invoice #'] = document.getElementById('comm_invoiceNo').value.trim();
       r['OIM #'] = document.getElementById('comm_oimNo').value.trim();
-      r['OIM Date'] = document.getElementById('comm_oimDate').value.trim();
+      r['OIM Date'] = normalizeDateDisplay(document.getElementById('comm_oimDate').value.trim());
       r.Status = document.getElementById('comm_status').value;
       saveDataLocal(true);
       closeModal('commissionModal');
@@ -7058,7 +7290,7 @@ Strict Rules:
 - NEVER invent prices, tag numbers, type codes, lead times, PO numbers, invoice numbers, part numbers, dates or people. If a value is not present in the input, write "[MISSING: <field>]" instead of guessing.
 - Never change a row to Closed, Paid or Completed. You may only recommend a change; a human confirms it.
 - Every gate you report must quote the source phrase that triggered it.
-- Keep dates as YYYY-MM-DD in data fields; the UI renders DD/MM/YYYY.
+- Keep dates as YYYY-MM-DD in data fields; the UI renders DD/MMM/YYYY (22/Nov/2026).
 - Any date earlier than today is OVERDUE, never "upcoming" or "immediate schedule". State the exact date and how many days past due it is.
 - If the input could belong to two different customers or two different jobs, ask one clarifying question instead of guessing.
 - Never merge two opportunities into one row.
