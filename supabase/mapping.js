@@ -176,12 +176,28 @@ function hasStableKey(table, row) {
   return true;
 }
 
+const MONTH_NUMBER = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12
+};
+
+function monthFromToken(token) {
+  const raw = text(token, 12);
+  if (/^\d{1,2}$/.test(raw)) {
+    const n = Number(raw);
+    return n >= 1 && n <= 12 ? n : 0;
+  }
+  return MONTH_NUMBER[raw.slice(0, 4).toLowerCase()] || MONTH_NUMBER[raw.slice(0, 3).toLowerCase()] || 0;
+}
+
+// Accepts DD/MM/YYYY (legacy) and DD/MMM/YYYY (current display, e.g. 22/Nov/2026).
 function isoFromDdMmYyyy(value) {
-  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(text(value, 32));
+  const m = /^\s*(\d{1,2})\/(\d{1,2}|[A-Za-z]{3,9})\/(\d{4})\s*$/.exec(text(value, 32));
   if (!m) return null;
   const day = Number(m[1]);
-  const month = Number(m[2]);
+  const month = monthFromToken(m[2]);
   const year = Number(m[3]);
+  if (!month) return null;
   const d = new Date(Date.UTC(year, month - 1, day));
   if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
   return d.toISOString().slice(0, 10);
@@ -193,7 +209,7 @@ function isoFromDateValue(value) {
   // Every Anasia slash date is DD/MM/YYYY: 29/11/2026 is 29 November and
   // 01/11/2026 is 1 November. Parse it before Date(), which would read
   // 01/11/2026 as 11 January under US-style MM/DD/YYYY rules.
-  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(raw)) {
+  if (/^\d{1,2}\/(?:\d{1,2}|[A-Za-z]{3,9})\/\d{4}$/.test(raw)) {
     const day = isoFromDdMmYyyy(raw);
     return day ? day + 'T00:00:00.000Z' : null;
   }
@@ -557,7 +573,7 @@ function parseLegacyComments(value, trackerUid, author = '') {
   }
 
   for (const line of lines) {
-    const m = /^\s*\[(\d{1,2}\/\d{1,2}\/\d{4})\]\s*(.*)$/.exec(line);
+    const m = /^\s*\[(\d{1,2}\/(?:\d{1,2}|[A-Za-z]{3,9})\/\d{4})\]\s*(.*)$/.exec(line);
     if (m) {
       pushCurrent();
       current = { day: m[1], text: m[2], author: '' };
